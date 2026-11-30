@@ -3679,7 +3679,7 @@ var gCommands = [{
             },{
                 "name": "CreateCurtainWalls",
                 "version": "1.7.2",
-                "description": "Creates Curtain Wall elements along a reference polyline with a column (primary) and row (secondary) pattern. The frame and panel classes come from the favorite or from the Curtain Wall tool defaults; the pattern cells can assign them to the grid.",
+                "description": "Creates Curtain Wall elements along a reference polyline with a column (primary) and row (secondary) pattern. The frame and panel classes come from the favorite or from the Curtain Wall tool defaults, or are defined for the curtain wall itself (frameClasses, panelClasses: sizes, objects, building material, surface, profile, GDL parameters); the pattern cells assign them to the grid by index or by name. The classes are written to the placed frames and panels and read back ('curtainWall' in the response).",
                 "inputScheme": {
     "type": "object",
     "properties": {
@@ -3688,7 +3688,7 @@ var gCommands = [{
             "description": "Array of data to create Curtain Walls.",
             "items": {
                 "type": "object",
-                "description": "The parameters of the new Curtain Wall. Everything not given here - the frame and panel classes, the surfaces, the boundary and corner frames, the pattern - comes from the favorite or from the Curtain Wall tool defaults of the open project.",
+                "description": "The parameters of the new Curtain Wall. Everything not given here - the frame and panel classes, the surfaces, the boundary and corner frames, the pattern - comes from the favorite or from the Curtain Wall tool defaults of the open project. With frameClasses / panelClasses / boundaryFrame / cornerFrame the classes are defined for this curtain wall alone (the tool defaults are not touched), written to its frames and panels and read back: see 'curtainWall' in the response.",
                 "properties": {
                     "favoriteName": {
                         "type": "string",
@@ -3733,6 +3733,319 @@ var gCommands = [{
                         "items": {
                             "$ref": "#/CurtainWallPatternCell"
                         }
+                    },
+                    "frameClasses": {
+                        "type": "array",
+                        "description": "Frame classes of this curtain wall to create or change, by name. A class with the given name (from the favorite, the tool defaults or the curtain wall itself) is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written. The cells refer to the classes by name (leftFrameClassName, ...) or by index (4 = the first frame class).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Name of the frame class." },
+                                "basedOn": { "type": "string", "description": "Optional name of an existing frame class a new class is copied from, with its frame object. Ignored when the class exists." },
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["name"]
+                        }
+                    },
+                    "panelClasses": {
+                        "type": "array",
+                        "description": "Panel classes of this curtain wall to create or change, by name, as frameClasses. E.g. a solid sheet, a perforated sheet and a glass class in one grid: the same panel object with another building material or surface each. The cells refer to the classes by name (panelClassName) or by index (1 = the first panel class).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Name of the panel class." },
+                                "basedOn": { "type": "string", "description": "Optional name of an existing panel class a new class is copied from, with its panel object. Ignored when the class exists." },
+                "thickness": {
+                    "type": "number",
+                    "description": "Thickness of the panel.",
+                    "exclusiveMinimum": 0.0
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The panel object (library part) of the panel class. Makes the panel library part based."
+                },
+                "generic": {
+                    "type": "boolean",
+                    "description": "true asks for the API object type Generic instead of a library part based panel. Archicad 29 keeps every panel library part based (reported in notKept); a plain opaque or glass panel is the panel object of the library with another building material."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class. Written to the API structure and, on the placed panels, to the Building Material parameter of the panel object (panelBMat) that Archicad draws the panel with."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the panel, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface. Written to the API structure and, on the placed panels, to the surface override of the panel object (bOverrideSurface + matPanel; the object has one surface for the whole panel, the outer one is used)."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of all faces of the panel, by name."
+                },
+                "outerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the outer face of the panel." },
+                "outerSurfaceName": { "type": "string", "description": "Surface of the outer face of the panel, by name." },
+                "innerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the inner face of the panel." },
+                "innerSurfaceName": { "type": "string", "description": "Surface of the inner face of the panel, by name." },
+                "edgeSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the edges of the panel." },
+                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["name"]
+                        }
+                    },
+                    "boundaryFrame": {
+                        "type": "object",
+                        "description": "Settings of the boundary frames (the frames around the curtain wall).",
+                        "properties": {
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                        },
+                        "additionalProperties": false
+                    },
+                    "cornerFrame": {
+                        "type": "object",
+                        "description": "Settings of the corner frames (between two segments).",
+                        "properties": {
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                        },
+                        "additionalProperties": false
+                    },
+                    "boundaryFramePosition": {
+                        "type": "string",
+                        "enum": ["Outside", "Center", "Inside"],
+                        "description": "Position of the boundary frames relative to the reference line."
+                    },
+                    "subelementWrite": {
+                        "type": "string",
+                        "enum": ["auto", "parameters", "customized", "none"],
+                        "description": "How the GDL parameters of a class (the surface, the panel building material, the frame profile, gdlParameters) get onto the placed frames and panels, which is where Archicad draws them from. 'parameters': written on every frame/panel of the class, which stays in its class. 'customized': the same, and the frame/panel is made a customized one (Archicad then keeps its own settings, but it no longer follows its class). 'auto' (the default): 'parameters' first, 'customized' for a subelement that did not keep them. 'none': nothing is written on the subelements, the result is only read back and reported."
+                    },
+                    "listSubelements": {
+                        "type": "boolean",
+                        "description": "Also return the element ids of the frames and panels of every reported class (e.g. for SetGDLParametersOfElements). The default is false: only their count."
+                    },
+                    "readBack": {
+                        "type": "boolean",
+                        "description": "Return the 'curtainWall' report (all frame and panel classes of the curtain wall as read back from it and from its frames and panels) even when the item defines no class. The default is false."
                     }
                 },
                 "additionalProperties": false,
@@ -3758,6 +4071,555 @@ var gCommands = [{
         "required": [
             "elements"
         ]
+    }
+            },{
+                "name": "ModifyCurtainWalls",
+                "version": "1.7.2",
+                "description": "Changes existing Curtain Walls: their frame and panel classes (as CreateCurtainWalls defines them), boundary and corner frames, pattern, cells and height, and single frames or panels (another class, or own settings as a customized frame / panel). The result is read back and reported per class and per subelement.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "curtainWallsData": {
+            "type": "array",
+            "description": "The Curtain Walls to change.",
+            "items": {
+                "type": "object",
+                "description": "One existing Curtain Wall and what to change of it. Only the given fields are written.",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "height": {
+                        "type": "number",
+                        "description": "New height of the curtain wall.",
+                        "exclusiveMinimum": 0.0
+                    },
+                    "primaryPattern": {
+                        "$ref": "#/CurtainWallPattern",
+                        "description": "New column pattern (the default scheme of the curtain wall)."
+                    },
+                    "secondaryPattern": {
+                        "$ref": "#/CurtainWallPattern",
+                        "description": "New row pattern."
+                    },
+                    "cells": {
+                        "type": "array",
+                        "description": "Assignment of panel and frame classes to the cells of the pattern unit, as in CreateCurtainWalls. A cell not listed keeps its assignment when the pattern is unchanged.",
+                        "items": {
+                            "$ref": "#/CurtainWallPatternCell"
+                        }
+                    },
+                    "panels": {
+                        "type": "array",
+                        "description": "Single panels of this curtain wall to change. With className / classIndex the panel is moved to that class (0 or 'Deleted' removes it); with any setting it becomes a customized panel with these settings.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "$ref": "#/ElementId" },
+                                "classIndex": { "type": "integer", "minimum": 0, "description": "The panel class to move the panel to (1 = the first panel class, 0 = deleted)." },
+                                "className": { "type": "string", "description": "The panel class to move the panel to, by name." },
+                "thickness": {
+                    "type": "number",
+                    "description": "Thickness of the panel.",
+                    "exclusiveMinimum": 0.0
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The panel object (library part) of the panel class. Makes the panel library part based."
+                },
+                "generic": {
+                    "type": "boolean",
+                    "description": "true asks for the API object type Generic instead of a library part based panel. Archicad 29 keeps every panel library part based (reported in notKept); a plain opaque or glass panel is the panel object of the library with another building material."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class. Written to the API structure and, on the placed panels, to the Building Material parameter of the panel object (panelBMat) that Archicad draws the panel with."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the panel, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface. Written to the API structure and, on the placed panels, to the surface override of the panel object (bOverrideSurface + matPanel; the object has one surface for the whole panel, the outer one is used)."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of all faces of the panel, by name."
+                },
+                "outerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the outer face of the panel." },
+                "outerSurfaceName": { "type": "string", "description": "Surface of the outer face of the panel, by name." },
+                "innerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the inner face of the panel." },
+                "innerSurfaceName": { "type": "string", "description": "Surface of the inner face of the panel, by name." },
+                "edgeSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the edges of the panel." },
+                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["elementId"]
+                        }
+                    },
+                    "frames": {
+                        "type": "array",
+                        "description": "Single frames of this curtain wall to change. With className / classIndex the frame is moved to that class; with any setting it becomes a customized frame with these settings.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "$ref": "#/ElementId" },
+                                "classIndex": { "type": "integer", "minimum": 0, "description": "The frame class to move the frame to (0 merged, 1 Division, 2 Corner, 3 Boundary, 4 = the first frame class)." },
+                                "className": { "type": "string", "description": "The frame class to move the frame to, by name." },
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["elementId"]
+                        }
+                    },
+                    "frameClasses": {
+                        "type": "array",
+                        "description": "Frame classes of this curtain wall to create or change, by name. A class with the given name (from the favorite, the tool defaults or the curtain wall itself) is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written. The cells refer to the classes by name (leftFrameClassName, ...) or by index (4 = the first frame class).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Name of the frame class." },
+                                "basedOn": { "type": "string", "description": "Optional name of an existing frame class a new class is copied from, with its frame object. Ignored when the class exists." },
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["name"]
+                        }
+                    },
+                    "panelClasses": {
+                        "type": "array",
+                        "description": "Panel classes of this curtain wall to create or change, by name, as frameClasses. E.g. a solid sheet, a perforated sheet and a glass class in one grid: the same panel object with another building material or surface each. The cells refer to the classes by name (panelClassName) or by index (1 = the first panel class).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Name of the panel class." },
+                                "basedOn": { "type": "string", "description": "Optional name of an existing panel class a new class is copied from, with its panel object. Ignored when the class exists." },
+                "thickness": {
+                    "type": "number",
+                    "description": "Thickness of the panel.",
+                    "exclusiveMinimum": 0.0
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The panel object (library part) of the panel class. Makes the panel library part based."
+                },
+                "generic": {
+                    "type": "boolean",
+                    "description": "true asks for the API object type Generic instead of a library part based panel. Archicad 29 keeps every panel library part based (reported in notKept); a plain opaque or glass panel is the panel object of the library with another building material."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class. Written to the API structure and, on the placed panels, to the Building Material parameter of the panel object (panelBMat) that Archicad draws the panel with."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the panel, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface. Written to the API structure and, on the placed panels, to the surface override of the panel object (bOverrideSurface + matPanel; the object has one surface for the whole panel, the outer one is used)."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of all faces of the panel, by name."
+                },
+                "outerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the outer face of the panel." },
+                "outerSurfaceName": { "type": "string", "description": "Surface of the outer face of the panel, by name." },
+                "innerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the inner face of the panel." },
+                "innerSurfaceName": { "type": "string", "description": "Surface of the inner face of the panel, by name." },
+                "edgeSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the edges of the panel." },
+                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["name"]
+                        }
+                    },
+                    "boundaryFrame": {
+                        "type": "object",
+                        "description": "Settings of the boundary frames (the frames around the curtain wall).",
+                        "properties": {
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                        },
+                        "additionalProperties": false
+                    },
+                    "cornerFrame": {
+                        "type": "object",
+                        "description": "Settings of the corner frames (between two segments).",
+                        "properties": {
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
+                        },
+                        "additionalProperties": false
+                    },
+                    "boundaryFramePosition": {
+                        "type": "string",
+                        "enum": ["Outside", "Center", "Inside"],
+                        "description": "Position of the boundary frames relative to the reference line."
+                    },
+                    "subelementWrite": {
+                        "type": "string",
+                        "enum": ["auto", "parameters", "customized", "none"],
+                        "description": "How the GDL parameters of a class (the surface, the panel building material, the frame profile, gdlParameters) get onto the placed frames and panels, which is where Archicad draws them from. 'parameters': written on every frame/panel of the class, which stays in its class. 'customized': the same, and the frame/panel is made a customized one (Archicad then keeps its own settings, but it no longer follows its class). 'auto' (the default): 'parameters' first, 'customized' for a subelement that did not keep them. 'none': nothing is written on the subelements, the result is only read back and reported."
+                    },
+                    "listSubelements": {
+                        "type": "boolean",
+                        "description": "Also return the element ids of the frames and panels of every reported class (e.g. for SetGDLParametersOfElements). The default is false: only their count."
+                    },
+                    "readBack": {
+                        "type": "boolean",
+                        "description": "Return the 'curtainWall' report (all frame and panel classes of the curtain wall as read back from it and from its frames and panels) even when the item defines no class. The default is false."
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "elementId"
+                ]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "curtainWallsData"
+    ]
+},
+                "outputScheme": {
+        "type": "object",
+        "properties": {
+            "results": {
+                "type": "array",
+                "description": "One item per input curtain wall, in the same order.",
+                "items": {
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "$ref": "#/ElementId" },
+                                "height": { "type": "number", "description": "The height of the curtain wall as read back (when height was given)." },
+                                "curtainWall": { "$ref": "#/CurtainWallClassReport" },
+                                "panels": {
+                                    "type": "array",
+                                    "description": "One item per input panel: its elementId, classIndex (-1 when customized), customized, className and readBack as read back, notKept and gdlParameters; or an error.",
+                                    "items": { "type": "object" }
+                                },
+                                "frames": {
+                                    "type": "array",
+                                    "description": "One item per input frame, as panels.",
+                                    "items": { "type": "object" }
+                                },
+                                "warnings": {
+                                    "type": "array",
+                                    "description": "What Archicad did not keep of the request. Only present when there is something.",
+                                    "items": { "type": "string" }
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["elementId"]
+                        },
+                        { "$ref": "#/ErrorItem" }
+                    ]
+                }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["results"]
     }
             },{
                 "name": "CreateRailings",
@@ -3840,7 +4702,7 @@ var gCommands = [{
         "properties": {
             "frameClasses": {
                 "type": "array",
-                "description": "Frame classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written.",
+                "description": "Frame classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written. The tool defaults carry the class structures only: the surface a frame object is drawn with, profileId / profileName and gdlParameters are GDL parameters of the placed frames, which CreateCurtainWalls and ModifyCurtainWalls write (frameClasses there) - here profile and gdlParameters are reported in notKept.",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -3888,11 +4750,32 @@ var gCommands = [{
                 },
                 "surfaceId": {
                     "$ref": "#/AttributeIdArrayItem",
-                    "description": "Surface of the frame. The frame then uses its own surface instead of the one of its library part."
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
                 },
                 "surfaceName": {
                     "type": "string",
                     "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
                 }
                     },
                     "additionalProperties": false,
@@ -3901,7 +4784,7 @@ var gCommands = [{
             },
             "panelClasses": {
                 "type": "array",
-                "description": "Panel classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first panel class). Only the given fields are written.",
+                "description": "Panel classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first panel class). Only the given fields are written. The building material and surface a panel object is drawn with are GDL parameters of the placed panels (panelBMat, bOverrideSurface, matPanel), which the tool defaults do not carry: define the classes in CreateCurtainWalls or ModifyCurtainWalls (panelClasses there) to get them onto the panels - here gdlParameters are reported in notKept.",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -3918,11 +4801,11 @@ var gCommands = [{
                 },
                 "generic": {
                     "type": "boolean",
-                    "description": "true makes the panel a generic (plain) panel instead of a library part based one."
+                    "description": "true asks for the API object type Generic instead of a library part based panel. Archicad 29 keeps every panel library part based (reported in notKept); a plain opaque or glass panel is the panel object of the library with another building material."
                 },
                 "buildingMaterialId": {
                     "$ref": "#/AttributeIdArrayItem",
-                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class."
+                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class. Written to the API structure and, on the placed panels, to the Building Material parameter of the panel object (panelBMat) that Archicad draws the panel with."
                 },
                 "buildingMaterialName": {
                     "type": "string",
@@ -3930,7 +4813,7 @@ var gCommands = [{
                 },
                 "surfaceId": {
                     "$ref": "#/AttributeIdArrayItem",
-                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface."
+                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface. Written to the API structure and, on the placed panels, to the surface override of the panel object (bOverrideSurface + matPanel; the object has one surface for the whole panel, the outer one is used)."
                 },
                 "surfaceName": {
                     "type": "string",
@@ -3941,7 +4824,20 @@ var gCommands = [{
                 "innerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the inner face of the panel." },
                 "innerSurfaceName": { "type": "string", "description": "Surface of the inner face of the panel, by name." },
                 "edgeSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the edges of the panel." },
-                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." }
+                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                }
                     },
                     "additionalProperties": false,
                     "required": ["name"]
@@ -3993,11 +4889,32 @@ var gCommands = [{
                 },
                 "surfaceId": {
                     "$ref": "#/AttributeIdArrayItem",
-                    "description": "Surface of the frame. The frame then uses its own surface instead of the one of its library part."
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
                 },
                 "surfaceName": {
                     "type": "string",
                     "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
                 }
                 },
                 "additionalProperties": false
@@ -4048,11 +4965,32 @@ var gCommands = [{
                 },
                 "surfaceId": {
                     "$ref": "#/AttributeIdArrayItem",
-                    "description": "Surface of the frame. The frame then uses its own surface instead of the one of its library part."
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
                 },
                 "surfaceName": {
                     "type": "string",
                     "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
                 }
                 },
                 "additionalProperties": false

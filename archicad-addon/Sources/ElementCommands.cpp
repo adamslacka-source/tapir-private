@@ -1448,6 +1448,8 @@ GS::ObjectState GetDetailsOfElementsCommand::Execute (const GS::ObjectState& par
                 typeSpecificDetails.Add ("height", elem.curtainWall.height);
                 typeSpecificDetails.Add ("angle", elem.curtainWall.angle);
                 typeSpecificDetails.Add ("flipped", elem.curtainWall.flipped);
+                // The system: frame and panel classes, boundary and corner frames, pattern, cells.
+                AddCurtainWallSystemDetails (typeSpecificDetails, elem);
             } break;
 
             case API_CurtainWallSegmentID: {
@@ -1543,6 +1545,9 @@ GS::ObjectState GetDetailsOfElementsCommand::Execute (const GS::ObjectState& par
                 typeSpecificDetails.Add ("isHidden", elem.cwPanel.hidden);
                 typeSpecificDetails.Add ("segmentIndex", elem.cwPanel.segmentID);
                 typeSpecificDetails.Add ("className", GS::UniString (elem.cwPanel.className));
+                // 0 = deleted, 1 = the first panel class; -1 = a customized panel (own settings).
+                typeSpecificDetails.Add ("classIndex", elem.cwPanel.classID == APICWPanelClass_Customized ? -1 : static_cast<Int32> (elem.cwPanel.classID));
+                typeSpecificDetails.Add ("settings", CreateCWPanelSettingsObjectState (elem.cwPanel));
                 typeSpecificDetails.Add ("thickness", elem.cwPanel.thickness);
                 // The surface overrides of the panel (ADR-001 nález I5: read back the class surfaces).
                 const auto overriddenSurface = [] (const API_OverriddenAttribute& attr) {
@@ -1575,6 +1580,9 @@ GS::ObjectState GetDetailsOfElementsCommand::Execute (const GS::ObjectState& par
                 typeSpecificDetails.Add ("frameContour", GS::ObjectState ("a1", elem.cwFrame.a1, "a2", elem.cwFrame.a2, "b1", elem.cwFrame.b1, "b2", elem.cwFrame.b2));
                 typeSpecificDetails.Add ("segmentIndex", elem.cwFrame.segmentID);
                 typeSpecificDetails.Add ("className", GS::UniString (elem.cwFrame.className));
+                // 0 merged, 1 Division, 2 Corner, 3 Boundary, 4 = the first frame class; -1 = customized.
+                typeSpecificDetails.Add ("classIndex", elem.cwFrame.classID == APICWFrameClass_Customized ? -1 : static_cast<Int32> (elem.cwFrame.classID));
+                typeSpecificDetails.Add ("settings", CreateCWFrameSettingsObjectState (elem.cwFrame));
                 typeSpecificDetails.Add ("surface", GS::ObjectState ("useOwnMaterial", elem.cwFrame.useOwnMaterial, "surfaceIndex", GetAttributeIndex (elem.cwFrame.material)));
                 typeSpecificDetails.Add ("buildingMaterialIndex", GetAttributeIndex (elem.cwFrame.buildingMaterial));
                 typeSpecificDetails.Add ("type",

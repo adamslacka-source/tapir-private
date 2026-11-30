@@ -40,6 +40,9 @@ protected:
     virtual GS::Optional<GS::ObjectState> ChangeAfterCreation (API_Element& /*element*/, const Stories& /*stories*/, const GS::ObjectState& /*parameters*/) const { return {}; }
     // What Archicad did not keep of the request; reported as 'warnings' next to the new element.
     virtual GS::Array<GS::UniString> GetCreationWarnings (const API_Element& /*element*/, const GS::ObjectState& /*parameters*/) const { return {}; }
+    // Called last, still inside the undoable command: further writes on the new element and
+    // what was read back from it, added to its item of the response.
+    virtual void AddCreationDetails (GS::ObjectState& /*createdElement*/, const API_Element& /*element*/, const GS::ObjectState& /*parameters*/) const {}
 protected:
     GS::String     commandName;
     API_ElemTypeID elemTypeID;
@@ -159,7 +162,25 @@ public:
     CreateCurtainWallsCommand ();
     virtual GS::Optional<GS::UniString> GetInputParametersSchema () const override;
     virtual GS::Optional<GS::ObjectState> SetTypeSpecificParameters (API_Element& element, API_ElementMemo& memo, const Stories& stories, const GS::ObjectState& parameters) const override;
+    virtual void AddCreationDetails (GS::ObjectState& createdElement, const API_Element& element, const GS::ObjectState& parameters) const override;
 };
+
+class ModifyCurtainWallsCommand : public CommandBase
+{
+public:
+    ModifyCurtainWallsCommand ();
+    virtual GS::String GetName () const override;
+    virtual GS::Optional<GS::UniString> GetInputParametersSchema () const override;
+    virtual GS::Optional<GS::UniString> GetRawResponseSchema () const override;
+    virtual GS::ObjectState Execute (const GS::ObjectState& parameters, GS::ProcessControl& processControl) const override;
+};
+
+// The settings of a curtain wall frame / panel (a class, or a placed one) as the CW commands
+// report them, and the system of a placed curtain wall (classes, boundary and corner frames,
+// pattern, cells) for GetDetailsOfElements.
+GS::ObjectState CreateCWFrameSettingsObjectState (const API_CWFrameType& frame);
+GS::ObjectState CreateCWPanelSettingsObjectState (const API_CWPanelType& panel);
+void AddCurtainWallSystemDetails (GS::ObjectState& details, const API_Element& curtainWall);
 
 class CreateRailingsCommand : public CreateElementsCommandBase
 {

@@ -31,7 +31,12 @@ var gSchemaDefinitions = {
             "warnings": {
                 "type": "array",
                 "description": "The settings of the request that Archicad did not keep. Only present when there are some.",
-                "items": { "type": "string" }
+                "items": {
+                    "type": "string"
+                }
+            },
+            "curtainWall": {
+                "$ref": "#/CurtainWallClassReport"
             }
         },
         "additionalProperties": false,
@@ -2302,20 +2307,36 @@ var gSchemaDefinitions = {
                 "description": "The panel class of the cell. 0 leaves the cell without a panel (Archicad keeps a hidden 'deleted panel' subelement there). With a crossing frame it is the class of the left (or lower) half; see rightPanelClassIndex for the other half.",
                 "minimum": 0
             },
+            "panelClassName": {
+                "type": "string",
+                "description": "The panel class of the cell by name (when panelClassIndex is not given): a panel class of the curtain wall, or 'Deleted' for no panel."
+            },
             "rightPanelClassIndex": {
                 "type": "integer",
                 "description": "The panel class of the right (or upper) half of a cell with a crossing frame. Defaults to panelClassIndex.",
                 "minimum": 0
+            },
+            "rightPanelClassName": {
+                "type": "string",
+                "description": "The panel class of the right (or upper) half of a cell with a crossing frame, by name."
             },
             "leftFrameClassIndex": {
                 "type": "integer",
                 "description": "The frame class of the frame on the left edge of the cell (the grid line at the start of the column).",
                 "minimum": 0
             },
+            "leftFrameClassName": {
+                "type": "string",
+                "description": "The frame class of the left edge of the cell by name (when leftFrameClassIndex is not given): a frame class of the curtain wall, or 'Merged' (no frame), 'Division', 'Corner', 'Boundary'."
+            },
             "bottomFrameClassIndex": {
                 "type": "integer",
                 "description": "The frame class of the frame on the bottom edge of the cell (the grid line at the bottom of the row).",
                 "minimum": 0
+            },
+            "bottomFrameClassName": {
+                "type": "string",
+                "description": "The frame class of the bottom edge of the cell, by name."
             },
             "crossingFrameType": {
                 "$ref": "#/CurtainWallCrossingFrameType"
@@ -2324,6 +2345,10 @@ var gSchemaDefinitions = {
                 "type": "integer",
                 "description": "The frame class of the diagonal frame of the cell. Only used when crossingFrameType is not 'None'.",
                 "minimum": 0
+            },
+            "crossingFrameClassName": {
+                "type": "string",
+                "description": "The frame class of the diagonal frame of the cell, by name."
             }
         },
         "additionalProperties": false,
@@ -7823,6 +7848,503 @@ var gSchemaDefinitions = {
             "zCoordinate"
         ]
     },
+    "CurtainWallFrameSettings": {
+        "type": "object",
+        "description": "The settings of a curtain wall frame (a frame class, the boundary or corner frame, or a placed frame) as the API structure holds them. The surface the frame is drawn with is a GDL parameter of its frame object (bOverrideSurface + matFrame of the Archicad library frames), see gdlParameters of the class report.",
+        "properties": {
+            "width": {
+                "type": "number",
+                "description": "Visible width of the profile (a1 + a2)."
+            },
+            "depth": {
+                "type": "number",
+                "description": "Depth of the profile (b1 + b2)."
+            },
+            "offset": {
+                "type": "number",
+                "description": "The part of the depth on the outer side of the panels (b2)."
+            },
+            "panelConnectionHole": {
+                "type": "object",
+                "properties": {
+                    "depth": {
+                        "type": "number"
+                    },
+                    "width": {
+                        "type": "number"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "invisible": {
+                "type": "boolean"
+            },
+            "libraryPartName": {
+                "type": "string",
+                "description": "The frame object."
+            },
+            "buildingMaterial": {
+                "type": "object",
+                "description": "An attribute: its index and name.",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "index"
+                ]
+            },
+            "useOwnSurface": {
+                "type": "boolean",
+                "description": "API_CWFrameType::useOwnMaterial."
+            },
+            "surface": {
+                "type": "object",
+                "description": "An attribute: its index and name.",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "index"
+                ]
+            }
+        },
+        "additionalProperties": false
+    },
+    "CurtainWallPanelSettings": {
+        "type": "object",
+        "description": "The settings of a curtain wall panel (a panel class or a placed panel) as the API structure holds them. The building material and surface the panel is drawn with are GDL parameters of its panel object (panelBMat, bOverrideSurface + matPanel of the Archicad library panel), see gdlParameters of the class report.",
+        "properties": {
+            "thickness": {
+                "type": "number"
+            },
+            "generic": {
+                "type": "boolean",
+                "description": "API object type Generic; Archicad 29 keeps every panel library part based (false)."
+            },
+            "libraryPartName": {
+                "type": "string",
+                "description": "The panel object."
+            },
+            "buildingMaterial": {
+                "type": "object",
+                "description": "An attribute: its index and name.",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "index"
+                ]
+            },
+            "outerSurface": {
+                "type": "object",
+                "description": "An attribute: its index and name.",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "index"
+                ]
+            },
+            "innerSurface": {
+                "type": "object",
+                "description": "An attribute: its index and name.",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "index"
+                ]
+            },
+            "edgeSurface": {
+                "type": "object",
+                "description": "An attribute: its index and name.",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "index"
+                ]
+            }
+        },
+        "additionalProperties": false
+    },
+    "CurtainWallClassReport": {
+        "type": "object",
+        "description": "What a curtain wall has of the classes of the request, read back from the curtain wall and from its placed frames and panels after CreateCurtainWalls / ModifyCurtainWalls wrote them. With readBack: every class of the curtain wall.",
+        "properties": {
+            "error": {
+                "$ref": "#/ErrorItem",
+                "description": "Present when the curtain wall could not be read back."
+            },
+            "classChange": {
+                "type": "object",
+                "description": "Present when the class structures were written once more with ACAPI_Element_Change after the creation did not keep them: the Archicad error code (0 = no error).",
+                "properties": {
+                    "error": {
+                        "type": "integer"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "frameClasses": {
+                "type": "array",
+                "items": {
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "classIndex": {
+                                    "type": "integer",
+                                    "description": "The index the cells refer to the class by: frame classes from 4, panel classes from 1."
+                                },
+                                "readBack": {
+                                    "$ref": "#/CurtainWallFrameSettings",
+                                    "description": "The API settings of the first placed frame of the class (of the class itself when none is placed)."
+                                },
+                                "frameCount": {
+                                    "type": "integer",
+                                    "description": "The number of placed frames of the class."
+                                },
+                                "notKept": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "description": "Input fields the placed frames do not have after the write. A field with a GDL parameter behind it (surface, panel buildingMaterial, profile, gdlParameters.<name>) is judged by that parameter, the others by the API structure. Absent when everything was kept."
+                                },
+                                "subelementWrite": {
+                                    "type": "object",
+                                    "description": "How many frames had the GDL parameters already (alreadySet), kept them written as members of the class (parameters), kept them as customized subelements (customized) or did not keep them (failed), with the first Archicad error code.",
+                                    "properties": {
+                                        "alreadySet": {
+                                            "type": "integer"
+                                        },
+                                        "parameters": {
+                                            "type": "integer"
+                                        },
+                                        "customized": {
+                                            "type": "integer"
+                                        },
+                                        "failed": {
+                                            "type": "integer"
+                                        },
+                                        "firstError": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "warning": {
+                                    "type": "string"
+                                },
+                                "gdlParameters": {
+                                    "type": "array",
+                                    "description": "GDL parameters of the first frame / panel of the class as read back after the write: the ones the request set, or (when it set none) the material and profile parameters of the Archicad library objects that the object has.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "value": {}
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "name",
+                                            "value"
+                                        ]
+                                    }
+                                },
+                                "elements": {
+                                    "$ref": "#/Elements",
+                                    "description": "The placed frames of the class (with listSubelements)."
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        {
+                            "$ref": "#/ErrorItem"
+                        }
+                    ]
+                }
+            },
+            "panelClasses": {
+                "type": "array",
+                "items": {
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "classIndex": {
+                                    "type": "integer",
+                                    "description": "The index the cells refer to the class by: frame classes from 4, panel classes from 1."
+                                },
+                                "readBack": {
+                                    "$ref": "#/CurtainWallPanelSettings",
+                                    "description": "The API settings of the first placed panel of the class (of the class itself when none is placed)."
+                                },
+                                "panelCount": {
+                                    "type": "integer",
+                                    "description": "The number of placed panels of the class."
+                                },
+                                "notKept": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "description": "Input fields the placed panels do not have after the write. A field with a GDL parameter behind it (surface, panel buildingMaterial, profile, gdlParameters.<name>) is judged by that parameter, the others by the API structure. Absent when everything was kept."
+                                },
+                                "subelementWrite": {
+                                    "type": "object",
+                                    "description": "How many panels had the GDL parameters already (alreadySet), kept them written as members of the class (parameters), kept them as customized subelements (customized) or did not keep them (failed), with the first Archicad error code.",
+                                    "properties": {
+                                        "alreadySet": {
+                                            "type": "integer"
+                                        },
+                                        "parameters": {
+                                            "type": "integer"
+                                        },
+                                        "customized": {
+                                            "type": "integer"
+                                        },
+                                        "failed": {
+                                            "type": "integer"
+                                        },
+                                        "firstError": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "warning": {
+                                    "type": "string"
+                                },
+                                "gdlParameters": {
+                                    "type": "array",
+                                    "description": "GDL parameters of the first frame / panel of the class as read back after the write: the ones the request set, or (when it set none) the material and profile parameters of the Archicad library objects that the object has.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "value": {}
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "name",
+                                            "value"
+                                        ]
+                                    }
+                                },
+                                "elements": {
+                                    "$ref": "#/Elements",
+                                    "description": "The placed panels of the class (with listSubelements)."
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        {
+                            "$ref": "#/ErrorItem"
+                        }
+                    ]
+                }
+            },
+            "boundaryFrame": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "classIndex": {
+                        "type": "integer",
+                        "description": "The index the cells refer to the class by: frame classes from 4, panel classes from 1."
+                    },
+                    "readBack": {
+                        "$ref": "#/CurtainWallFrameSettings",
+                        "description": "The API settings of the first placed frame of the class (of the class itself when none is placed)."
+                    },
+                    "frameCount": {
+                        "type": "integer",
+                        "description": "The number of placed frames of the class."
+                    },
+                    "notKept": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Input fields the placed frames do not have after the write. A field with a GDL parameter behind it (surface, panel buildingMaterial, profile, gdlParameters.<name>) is judged by that parameter, the others by the API structure. Absent when everything was kept."
+                    },
+                    "subelementWrite": {
+                        "type": "object",
+                        "description": "How many frames had the GDL parameters already (alreadySet), kept them written as members of the class (parameters), kept them as customized subelements (customized) or did not keep them (failed), with the first Archicad error code.",
+                        "properties": {
+                            "alreadySet": {
+                                "type": "integer"
+                            },
+                            "parameters": {
+                                "type": "integer"
+                            },
+                            "customized": {
+                                "type": "integer"
+                            },
+                            "failed": {
+                                "type": "integer"
+                            },
+                            "firstError": {
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "warning": {
+                        "type": "string"
+                    },
+                    "gdlParameters": {
+                        "type": "array",
+                        "description": "GDL parameters of the first frame / panel of the class as read back after the write: the ones the request set, or (when it set none) the material and profile parameters of the Archicad library objects that the object has.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "value": {}
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "name",
+                                "value"
+                            ]
+                        }
+                    },
+                    "elements": {
+                        "$ref": "#/Elements",
+                        "description": "The placed frames of the class (with listSubelements)."
+                    }
+                },
+                "additionalProperties": false
+            },
+            "cornerFrame": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "classIndex": {
+                        "type": "integer",
+                        "description": "The index the cells refer to the class by: frame classes from 4, panel classes from 1."
+                    },
+                    "readBack": {
+                        "$ref": "#/CurtainWallFrameSettings",
+                        "description": "The API settings of the first placed frame of the class (of the class itself when none is placed)."
+                    },
+                    "frameCount": {
+                        "type": "integer",
+                        "description": "The number of placed frames of the class."
+                    },
+                    "notKept": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Input fields the placed frames do not have after the write. A field with a GDL parameter behind it (surface, panel buildingMaterial, profile, gdlParameters.<name>) is judged by that parameter, the others by the API structure. Absent when everything was kept."
+                    },
+                    "subelementWrite": {
+                        "type": "object",
+                        "description": "How many frames had the GDL parameters already (alreadySet), kept them written as members of the class (parameters), kept them as customized subelements (customized) or did not keep them (failed), with the first Archicad error code.",
+                        "properties": {
+                            "alreadySet": {
+                                "type": "integer"
+                            },
+                            "parameters": {
+                                "type": "integer"
+                            },
+                            "customized": {
+                                "type": "integer"
+                            },
+                            "failed": {
+                                "type": "integer"
+                            },
+                            "firstError": {
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "warning": {
+                        "type": "string"
+                    },
+                    "gdlParameters": {
+                        "type": "array",
+                        "description": "GDL parameters of the first frame / panel of the class as read back after the write: the ones the request set, or (when it set none) the material and profile parameters of the Archicad library objects that the object has.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "value": {}
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "name",
+                                "value"
+                            ]
+                        }
+                    },
+                    "elements": {
+                        "$ref": "#/Elements",
+                        "description": "The placed frames of the class (with listSubelements)."
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        "additionalProperties": false
+    },
     "CurtainWallDetails": {
         "type": "object",
         "properties": {
@@ -7835,11 +8357,58 @@ var gSchemaDefinitions = {
             "angle": {
                 "type": "number",
                 "description": "The rotation angle of the curtain wall in radians."
+            },
+            "frameClasses": {
+                "type": "array",
+                "description": "The frame classes of the curtain wall, in the order of their classIndex.",
+                "items": {
+                    "type": "object",
+                    "description": "The settings of the class (as #/CurtainWallFrameSettings) with its name and classIndex."
+                }
+            },
+            "panelClasses": {
+                "type": "array",
+                "description": "The panel classes of the curtain wall, in the order of their classIndex.",
+                "items": {
+                    "type": "object",
+                    "description": "The settings of the class (as #/CurtainWallPanelSettings) with its name and classIndex."
+                }
+            },
+            "boundaryFrame": {
+                "$ref": "#/CurtainWallFrameSettings"
+            },
+            "cornerFrame": {
+                "$ref": "#/CurtainWallFrameSettings"
+            },
+            "boundaryFramePosition": {
+                "type": "string",
+                "enum": [
+                    "Outside",
+                    "Center",
+                    "Inside"
+                ]
+            },
+            "primaryPattern": {
+                "type": "object",
+                "description": "The column pattern (sizes, logic, origin, flexibleIndices) of the default scheme of the curtain wall."
+            },
+            "secondaryPattern": {
+                "type": "object",
+                "description": "The row pattern."
+            },
+            "cells": {
+                "type": "array",
+                "description": "The classes of every cell of the pattern unit, row by row from the bottom.",
+                "items": {
+                    "$ref": "#/CurtainWallPatternCell"
+                }
             }
         },
         "additionalProperties": false,
         "required": [
-            "begCoordinate"
+            "height",
+            "flipped",
+            "angle"
         ]
     },
     "CurtainWallSegmentDetails": {
@@ -7911,6 +8480,20 @@ var gSchemaDefinitions = {
                     "$ref": "#/ElementIdArrayItem"
                 },
                 "minItems": 3
+            },
+            "classIndex": {
+                "type": "integer",
+                "description": "The panel class: 0 deleted, 1 the first panel class of the curtain wall; -1 a customized panel (own settings)."
+            },
+            "settings": {
+                "$ref": "#/CurtainWallPanelSettings"
+            },
+            "surfaces": {
+                "type": "object",
+                "description": "The surface overrides of the API panel structure (outer, inner, edge: overridden, surfaceIndex)."
+            },
+            "buildingMaterialIndex": {
+                "type": "integer"
             }
         },
         "additionalProperties": false,
@@ -8002,6 +8585,20 @@ var gSchemaDefinitions = {
             },
             "type": {
                 "$ref": "#/CurtainWallFrameType"
+            },
+            "classIndex": {
+                "type": "integer",
+                "description": "The frame class: 0 merged, 1 Division, 2 Corner, 3 Boundary, 4 the first frame class of the curtain wall; -1 a customized frame (own settings)."
+            },
+            "settings": {
+                "$ref": "#/CurtainWallFrameSettings"
+            },
+            "surface": {
+                "type": "object",
+                "description": "The surface of the API frame structure (useOwnMaterial, surfaceIndex)."
+            },
+            "buildingMaterialIndex": {
+                "type": "integer"
             }
         },
         "additionalProperties": false,

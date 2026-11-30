@@ -520,7 +520,14 @@ GSErrCode Initialize (void)
         );
         err |= RegisterCommand<CreateCurtainWallsCommand> (
             elementCommands, "1.7.2",
-            "Creates Curtain Wall elements along a reference polyline with a column (primary) and row (secondary) pattern. The frame and panel classes come from the favorite or from the Curtain Wall tool defaults; the pattern cells can assign them to the grid."
+            "Creates Curtain Wall elements along a reference polyline with a column (primary) and row (secondary) pattern. The frame and panel classes come from the favorite or from the Curtain Wall tool defaults, "
+            "or are defined for the curtain wall itself (frameClasses, panelClasses: sizes, objects, building material, surface, profile, GDL parameters); the pattern cells assign them to the grid by index or by name. "
+            "The classes are written to the placed frames and panels and read back ('curtainWall' in the response)."
+        );
+        err |= RegisterCommand<ModifyCurtainWallsCommand> (
+            elementCommands, "1.7.2",
+            "Changes existing Curtain Walls: their frame and panel classes (as CreateCurtainWalls defines them), boundary and corner frames, pattern, cells and height, "
+            "and single frames or panels (another class, or own settings as a customized frame / panel). The result is read back and reported per class and per subelement."
         );
         err |= RegisterCommand<CreateRailingsCommand> (
             elementCommands, "1.7.2",

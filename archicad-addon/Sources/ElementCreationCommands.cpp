@@ -213,6 +213,7 @@ GS::ObjectState	CreateElementsCommandBase::Execute (const GS::ObjectState& param
 
             GS::ObjectState createdElement = CreateElementIdObjectState (element.header.guid);
             AddWarningsToResult (createdElement, GetCreationWarnings (element, data));
+            AddCreationDetails (createdElement, element, data);
             elements (createdElement);
         }
 
@@ -2918,14 +2919,214 @@ GS::Array<GS::UniString> CreateMeshesCommand::GetCreationWarnings (const API_Ele
     return GetMeshSettingsWarnings (element.header.guid, parameters);
 }
 
+// The settings of a frame or a panel class, shared by the schemas of CreateCurtainWalls,
+// ModifyCurtainWalls and SetCurtainWallSystemDefaults.
+static const char* CWFrameSettingsProperties = R"(
+                "width": {
+                    "type": "number",
+                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
+                    "exclusiveMinimum": 0.0
+                },
+                "depth": {
+                    "type": "number",
+                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
+                    "exclusiveMinimum": 0.0
+                },
+                "offset": {
+                    "type": "number",
+                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
+                    "minimum": 0.0
+                },
+                "panelConnectionHole": {
+                    "type": "object",
+                    "description": "The slot the panels sit in.",
+                    "properties": {
+                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
+                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
+                    },
+                    "additionalProperties": false
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
+                },
+                "invisible": {
+                    "type": "boolean",
+                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the frame."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of the frame. Written to the API structure and, on the placed frames, to the surface override of the frame object (bOverrideSurface + matFrame) that Archicad draws the frame with."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of the frame, by name (when surfaceId is not given)."
+                },
+                "profileId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Custom profile of a profile based frame object: written into its Profile parameter 'ac_beamProfileID' (the 'Profiled Frame' object of the Archicad library has it; name that object in libraryPartName). The API frame structure has no profile field, so a frame object without this parameter reports 'profile' in notKept."
+                },
+                "profileName": {
+                    "type": "string",
+                    "description": "Custom profile of the frame, by name (when profileId is not given)."
+                },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                })";
+
+static const char* CWPanelSettingsProperties = R"(
+                "thickness": {
+                    "type": "number",
+                    "description": "Thickness of the panel.",
+                    "exclusiveMinimum": 0.0
+                },
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "The panel object (library part) of the panel class. Makes the panel library part based."
+                },
+                "generic": {
+                    "type": "boolean",
+                    "description": "true asks for the API object type Generic instead of a library part based panel. Archicad 29 keeps every panel library part based (reported in notKept); a plain opaque or glass panel is the panel object of the library with another building material."
+                },
+                "buildingMaterialId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class. Written to the API structure and, on the placed panels, to the Building Material parameter of the panel object (panelBMat) that Archicad draws the panel with."
+                },
+                "buildingMaterialName": {
+                    "type": "string",
+                    "description": "Building material of the panel, by name (when buildingMaterialId is not given)."
+                },
+                "surfaceId": {
+                    "$ref": "#/AttributeIdArrayItem",
+                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface. Written to the API structure and, on the placed panels, to the surface override of the panel object (bOverrideSurface + matPanel; the object has one surface for the whole panel, the outer one is used)."
+                },
+                "surfaceName": {
+                    "type": "string",
+                    "description": "Surface of all faces of the panel, by name."
+                },
+                "outerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the outer face of the panel." },
+                "outerSurfaceName": { "type": "string", "description": "Surface of the outer face of the panel, by name." },
+                "innerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the inner face of the panel." },
+                "innerSurfaceName": { "type": "string", "description": "Surface of the inner face of the panel, by name." },
+                "edgeSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the edges of the panel." },
+                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." },
+                "gdlParameters": {
+                    "type": "array",
+                    "description": "GDL parameters of the library part of the class, by name - what the Custom Settings of the Frame / Panel Settings dialog show (e.g. 'panelBMat', 'matPanel', 'bOverrideSurface' of the generic panel object, 'matFrame', 'ac_beamProfileID' of a frame object). A number, a boolean or a string; for a surface, building material, profile, fill or line type parameter a string is the name of the attribute. Read the names with GetGDLParametersOfElements on a frame or panel of a curtain wall.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": { "type": "string", "description": "Name of the GDL parameter (the variable name, not the localized description)." },
+                            "value": { "description": "The value: number, boolean or string (the name of the attribute for attribute parameters)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["name", "value"]
+                    }
+                })";
+
 CreateCurtainWallsCommand::CreateCurtainWallsCommand () :
     CreateElementsCommandBase ("CreateCurtainWalls", API_CurtainWallID, "curtainWallsData")
 {
 }
 
+// Defined with the class helpers below.
+static GS::Optional<GS::UniString> ApplyCWClassDefinitionsOfItem (const GS::ObjectState& parameters, API_Element& element, API_ElementMemo& memo);
+
+// The schema properties that define the frame and panel classes of one curtain wall and say how
+// they are written and reported; shared by CreateCurtainWalls and ModifyCurtainWalls.
+static GS::UniString GetCWClassDefinitionSchemaProperties ()
+{
+    GS::UniString schema = R"(
+                    "frameClasses": {
+                        "type": "array",
+                        "description": "Frame classes of this curtain wall to create or change, by name. A class with the given name (from the favorite, the tool defaults or the curtain wall itself) is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written. The cells refer to the classes by name (leftFrameClassName, ...) or by index (4 = the first frame class).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Name of the frame class." },
+                                "basedOn": { "type": "string", "description": "Optional name of an existing frame class a new class is copied from, with its frame object. Ignored when the class exists." },)";
+    schema += CWFrameSettingsProperties;
+    schema += R"(
+                            },
+                            "additionalProperties": false,
+                            "required": ["name"]
+                        }
+                    },
+                    "panelClasses": {
+                        "type": "array",
+                        "description": "Panel classes of this curtain wall to create or change, by name, as frameClasses. E.g. a solid sheet, a perforated sheet and a glass class in one grid: the same panel object with another building material or surface each. The cells refer to the classes by name (panelClassName) or by index (1 = the first panel class).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Name of the panel class." },
+                                "basedOn": { "type": "string", "description": "Optional name of an existing panel class a new class is copied from, with its panel object. Ignored when the class exists." },)";
+    schema += CWPanelSettingsProperties;
+    schema += R"(
+                            },
+                            "additionalProperties": false,
+                            "required": ["name"]
+                        }
+                    },
+                    "boundaryFrame": {
+                        "type": "object",
+                        "description": "Settings of the boundary frames (the frames around the curtain wall).",
+                        "properties": {)";
+    schema += CWFrameSettingsProperties;
+    schema += R"(
+                        },
+                        "additionalProperties": false
+                    },
+                    "cornerFrame": {
+                        "type": "object",
+                        "description": "Settings of the corner frames (between two segments).",
+                        "properties": {)";
+    schema += CWFrameSettingsProperties;
+    schema += R"(
+                        },
+                        "additionalProperties": false
+                    },
+                    "boundaryFramePosition": {
+                        "type": "string",
+                        "enum": ["Outside", "Center", "Inside"],
+                        "description": "Position of the boundary frames relative to the reference line."
+                    },
+                    "subelementWrite": {
+                        "type": "string",
+                        "enum": ["auto", "parameters", "customized", "none"],
+                        "description": "How the GDL parameters of a class (the surface, the panel building material, the frame profile, gdlParameters) get onto the placed frames and panels, which is where Archicad draws them from. 'parameters': written on every frame/panel of the class, which stays in its class. 'customized': the same, and the frame/panel is made a customized one (Archicad then keeps its own settings, but it no longer follows its class). 'auto' (the default): 'parameters' first, 'customized' for a subelement that did not keep them. 'none': nothing is written on the subelements, the result is only read back and reported."
+                    },
+                    "listSubelements": {
+                        "type": "boolean",
+                        "description": "Also return the element ids of the frames and panels of every reported class (e.g. for SetGDLParametersOfElements). The default is false: only their count."
+                    },
+                    "readBack": {
+                        "type": "boolean",
+                        "description": "Return the 'curtainWall' report (all frame and panel classes of the curtain wall as read back from it and from its frames and panels) even when the item defines no class. The default is false."
+                    })";
+    return schema;
+}
+
 GS::Optional<GS::UniString> CreateCurtainWallsCommand::GetInputParametersSchema () const
 {
-    return R"({
+    GS::UniString schema = R"({
     "type": "object",
     "properties": {
         "curtainWallsData": {
@@ -2933,7 +3134,7 @@ GS::Optional<GS::UniString> CreateCurtainWallsCommand::GetInputParametersSchema 
             "description": "Array of data to create Curtain Walls.",
             "items": {
                 "type": "object",
-                "description": "The parameters of the new Curtain Wall. Everything not given here - the frame and panel classes, the surfaces, the boundary and corner frames, the pattern - comes from the favorite or from the Curtain Wall tool defaults of the open project.",
+                "description": "The parameters of the new Curtain Wall. Everything not given here - the frame and panel classes, the surfaces, the boundary and corner frames, the pattern - comes from the favorite or from the Curtain Wall tool defaults of the open project. With frameClasses / panelClasses / boundaryFrame / cornerFrame the classes are defined for this curtain wall alone (the tool defaults are not touched), written to its frames and panels and read back: see 'curtainWall' in the response.",
                 "properties": {
                     "favoriteName": {
                         "type": "string",
@@ -2978,7 +3179,9 @@ GS::Optional<GS::UniString> CreateCurtainWallsCommand::GetInputParametersSchema 
                         "items": {
                             "$ref": "#/CurtainWallPatternCell"
                         }
-                    }
+                    },)";
+    schema += GetCWClassDefinitionSchemaProperties ();
+    schema += R"(
                 },
                 "additionalProperties": false,
                 "required": [
@@ -2992,6 +3195,7 @@ GS::Optional<GS::UniString> CreateCurtainWallsCommand::GetInputParametersSchema 
         "curtainWallsData"
     ]
 })";
+    return schema;
 }
 
 // A list of numbers read with ObjectState::Get<GS::Array<double>> does not convert integer items
@@ -3218,6 +3422,59 @@ static GS::Optional<GS::UniString> ApplyCurtainWallPatternCells (const GS::Array
                (index >= APICWFrameClass_FirstCustomClass && static_cast<UInt32> (index - APICWFrameClass_FirstCustomClass) < nFrameClasses);
     };
 
+    // A class of a cell is given by its index (as Archicad numbers the classes) or by its name:
+    // the name of a panel or frame class of the curtain wall, or "Deleted" (no panel), "Merged"
+    // (no frame), "Division", "Corner", "Boundary" for the built-in ones.
+    const auto readClass = [&] (const GS::ObjectState& cellOS, UIndex i, const char* indexField, const char* nameField, bool isFrame,
+                                GS::Optional<UInt32>& classId) -> GS::Optional<GS::UniString> {
+        classId.Clear ();
+        Int32 classIndex = 0;
+        if (cellOS.Get (indexField, classIndex)) {
+            if (isFrame ? !isValidFrameClass (classIndex) : !isValidPanelClass (classIndex)) {
+                return isFrame
+                    ? GS::UniString::Printf ("cells[%u].%s %d is not a frame class of the curtain wall (0 to 3, or 4 to %u).", i, indexField, classIndex, APICWFrameClass_FirstCustomClass + nFrameClasses - 1)
+                    : GS::UniString::Printf ("cells[%u].%s %d is not a panel class of the curtain wall (0 or 1 to %u).", i, indexField, classIndex, nPanelClasses);
+            }
+            classId = static_cast<UInt32> (classIndex);
+            return {};
+        }
+        GS::UniString className;
+        if (!cellOS.Get (nameField, className)) {
+            return {};
+        }
+        if (isFrame) {
+            for (UInt32 k = 0; k < nFrameClasses && memo.cWallFrameDefaults != nullptr; ++k) {
+                if (GS::UniString (memo.cWallFrameDefaults[k].className) == className) {
+                    classId = APICWFrameClass_FirstCustomClass + k;
+                    return {};
+                }
+            }
+            if (className == "Merged") {
+                classId = static_cast<UInt32> (APICWFrameClass_Merged);
+            } else if (className == "Division") {
+                classId = static_cast<UInt32> (APICWFrameClass_Division);
+            } else if (className == "Corner") {
+                classId = static_cast<UInt32> (APICWFrameClass_Corner);
+            } else if (className == "Boundary") {
+                classId = static_cast<UInt32> (APICWFrameClass_Boundary);
+            } else {
+                return GS::UniString::Printf ("cells[%u].%s: the curtain wall has no frame class named '%T'.", i, nameField, className.ToPrintf ());
+            }
+            return {};
+        }
+        for (UInt32 k = 0; k < nPanelClasses && memo.cWallPanelDefaults != nullptr; ++k) {
+            if (GS::UniString (memo.cWallPanelDefaults[k].className) == className) {
+                classId = APICWPanelClass_FirstCustomClass + k;
+                return {};
+            }
+        }
+        if (className == "Deleted") {
+            classId = static_cast<UInt32> (APICWPanelClass_Deleted);
+            return {};
+        }
+        return GS::UniString::Printf ("cells[%u].%s: the curtain wall has no panel class named '%T'.", i, nameField, className.ToPrintf ());
+    };
+
     for (UIndex i = 0; i < cells.GetSize (); ++i) {
         const GS::ObjectState& cellOS = cells[i];
         Int32 columnIndex = -1;
@@ -3233,37 +3490,42 @@ static GS::Optional<GS::UniString> ApplyCurtainWallPatternCells (const GS::Array
         // Cells are stored row by row from the bottom row, each row from the start of the segment.
         API_CWSegmentPatternCellData& cell = newCells[static_cast<UInt32> (rowIndex) * nColumns + static_cast<UInt32> (columnIndex)];
 
-        Int32 classIndex = 0;
-        if (cellOS.Get ("panelClassIndex", classIndex)) {
-            if (!isValidPanelClass (classIndex)) {
-                return GS::UniString::Printf ("cells[%u].panelClassIndex %d is not a panel class of the curtain wall (0 or 1 to %u).", i, classIndex, nPanelClasses);
-            }
-            cell.leftPanelID = static_cast<UInt32> (classIndex);
-            cell.rightPanelID = static_cast<UInt32> (classIndex);
+        GS::Optional<UInt32> classId;
+        auto classError = readClass (cellOS, i, "panelClassIndex", "panelClassName", false, classId);
+        if (classError.HasValue ()) {
+            return classError;
         }
-        if (cellOS.Get ("rightPanelClassIndex", classIndex)) {
-            if (!isValidPanelClass (classIndex)) {
-                return GS::UniString::Printf ("cells[%u].rightPanelClassIndex %d is not a panel class of the curtain wall (0 or 1 to %u).", i, classIndex, nPanelClasses);
-            }
-            cell.rightPanelID = static_cast<UInt32> (classIndex);
+        if (classId.HasValue ()) {
+            cell.leftPanelID = classId.Get ();
+            cell.rightPanelID = classId.Get ();
         }
-        if (cellOS.Get ("leftFrameClassIndex", classIndex)) {
-            if (!isValidFrameClass (classIndex)) {
-                return GS::UniString::Printf ("cells[%u].leftFrameClassIndex %d is not a frame class of the curtain wall (0 to 3, or 4 to %u).", i, classIndex, APICWFrameClass_FirstCustomClass + nFrameClasses - 1);
-            }
-            cell.leftFrameID = static_cast<UInt32> (classIndex);
+        classError = readClass (cellOS, i, "rightPanelClassIndex", "rightPanelClassName", false, classId);
+        if (classError.HasValue ()) {
+            return classError;
         }
-        if (cellOS.Get ("bottomFrameClassIndex", classIndex)) {
-            if (!isValidFrameClass (classIndex)) {
-                return GS::UniString::Printf ("cells[%u].bottomFrameClassIndex %d is not a frame class of the curtain wall (0 to 3, or 4 to %u).", i, classIndex, APICWFrameClass_FirstCustomClass + nFrameClasses - 1);
-            }
-            cell.bottomFrameID = static_cast<UInt32> (classIndex);
+        if (classId.HasValue ()) {
+            cell.rightPanelID = classId.Get ();
         }
-        if (cellOS.Get ("crossingFrameClassIndex", classIndex)) {
-            if (!isValidFrameClass (classIndex)) {
-                return GS::UniString::Printf ("cells[%u].crossingFrameClassIndex %d is not a frame class of the curtain wall (0 to 3, or 4 to %u).", i, classIndex, APICWFrameClass_FirstCustomClass + nFrameClasses - 1);
-            }
-            cell.crossingFrameID = static_cast<UInt32> (classIndex);
+        classError = readClass (cellOS, i, "leftFrameClassIndex", "leftFrameClassName", true, classId);
+        if (classError.HasValue ()) {
+            return classError;
+        }
+        if (classId.HasValue ()) {
+            cell.leftFrameID = classId.Get ();
+        }
+        classError = readClass (cellOS, i, "bottomFrameClassIndex", "bottomFrameClassName", true, classId);
+        if (classError.HasValue ()) {
+            return classError;
+        }
+        if (classId.HasValue ()) {
+            cell.bottomFrameID = classId.Get ();
+        }
+        classError = readClass (cellOS, i, "crossingFrameClassIndex", "crossingFrameClassName", true, classId);
+        if (classError.HasValue ()) {
+            return classError;
+        }
+        if (classId.HasValue ()) {
+            cell.crossingFrameID = classId.Get ();
         }
         GS::UniString crossingFrameType;
         if (cellOS.Get ("crossingFrameType", crossingFrameType)) {
@@ -3339,6 +3601,14 @@ GS::Optional<GS::ObjectState> CreateCurtainWallsCommand::SetTypeSpecificParamete
         (*memo.coords)[i + 1] = Get2DCoordinateFromObjectState (coordinates[i]);
     }
     element.curtainWall.nSegments = nCoords - 1;
+
+    // The frame and panel classes of this curtain wall (and its boundary and corner frames), in
+    // the memo the element is created from - as Do_CreateCurtainWall_UsingPattern of the API
+    // DevKit does - before the cells, which may refer to the new classes.
+    const auto classError = ApplyCWClassDefinitionsOfItem (parameters, element, memo);
+    if (classError.HasValue ()) {
+        return CreateErrorResponse (APIERR_BADPARS, classError.Get ());
+    }
 
     bool patternChanged = false;
     const GS::ObjectState* primaryPattern = parameters.Get ("primaryPattern");
@@ -3461,6 +3731,99 @@ static bool GetCWOverriddenSurface (const API_OverriddenAttribute& attr, API_Att
 #endif
 }
 
+// A GDL parameter of the library part of a frame or panel class. The frame and panel objects of
+// the Archicad library draw themselves from their own parameters ('panelBMat', 'bOverrideSurface',
+// 'matPanel' of "CW Panel"; 'bOverrideSurface', 'matFrame', 'ac_beamProfileID' of the frame
+// objects), not from the surface fields of API_CWPanelType / API_CWFrameType - so a surface or a
+// panel building material only shows when it is written there. `field` is the input field the
+// value stands for in notKept; an optional value is skipped when the object has no such parameter.
+struct CWGdlValue {
+    enum Kind { Number, Bool, String };
+    GS::String name;
+    Kind kind = Number;
+    double number = 0.0;
+    GS::UniString string;
+    GS::UniString field;
+    bool optional = false;
+};
+
+static CWGdlValue CreateCWGdlNumber (const char* name, double number, const char* field, bool optional)
+{
+    CWGdlValue value;
+    value.name = name;
+    value.kind = CWGdlValue::Number;
+    value.number = number;
+    value.field = field;
+    value.optional = optional;
+    return value;
+}
+
+static CWGdlValue CreateCWGdlBool (const char* name, bool on, const char* field, bool optional)
+{
+    CWGdlValue value;
+    value.name = name;
+    value.kind = CWGdlValue::Bool;
+    value.number = on ? 1.0 : 0.0;
+    value.field = field;
+    value.optional = optional;
+    return value;
+}
+
+// Reads the "gdlParameters" list of a frame or panel item.
+static GS::Optional<GS::UniString> ReadCWGdlParameters (const GS::ObjectState& os, const GS::UniString& path, GS::Array<CWGdlValue>& gdl)
+{
+    GS::Array<GS::ObjectState> items;
+    if (!os.Get ("gdlParameters", items)) {
+        return {};
+    }
+    for (UIndex i = 0; i < items.GetSize (); ++i) {
+        const GS::ObjectState& item = items[i];
+        GS::UniString name;
+        if (!item.Get ("name", name) || name.IsEmpty ()) {
+            return path + GS::UniString::Printf (".gdlParameters[%u]: missing name.", i);
+        }
+        if (!item.Contains ("value")) {
+            return path + GS::UniString::Printf (".gdlParameters[%u]: missing value.", i);
+        }
+        CWGdlValue value;
+        value.name = GS::String (name.ToCStr ().Get ());
+        value.field = "gdlParameters." + name;
+        bool ok = false;
+        switch (item.GetType ("value")) {
+            case GS::ObjectState::Bool: {
+                bool on = false;
+                ok = item.Get ("value", on);
+                value.kind = CWGdlValue::Bool;
+                value.number = on ? 1.0 : 0.0;
+            } break;
+            case GS::ObjectState::Int: {
+                Int32 number = 0;
+                ok = item.Get ("value", number);
+                value.number = static_cast<double> (number);
+            } break;
+            case GS::ObjectState::UInt: {
+                UInt32 number = 0;
+                ok = item.Get ("value", number);
+                value.number = static_cast<double> (number);
+            } break;
+            case GS::ObjectState::Real: {
+                ok = item.Get ("value", value.number);
+            } break;
+            case GS::ObjectState::String: {
+                ok = item.Get ("value", value.string);
+                value.kind = CWGdlValue::String;
+            } break;
+            default:
+                break;
+        }
+        if (!ok) {
+            return path + GS::UniString::Printf (".gdlParameters[%u].value must be a number, a boolean or a string.", i);
+        }
+        gdl.Push (value);
+    }
+    return {};
+}
+
 // What a frame item asks for, kept to check after the change that Archicad kept it.
 struct CWFrameRequest {
     GS::Optional<double> width;
@@ -3472,6 +3835,8 @@ struct CWFrameRequest {
     GS::Optional<bool> invisible;
     GS::Optional<API_AttributeIndex> buildingMaterial;
     GS::Optional<API_AttributeIndex> surface;
+    GS::Optional<API_AttributeIndex> profile;
+    GS::Array<CWGdlValue> gdl;
 };
 
 struct CWPanelRequest {
@@ -3482,6 +3847,7 @@ struct CWPanelRequest {
     GS::Optional<API_AttributeIndex> outerSurface;
     GS::Optional<API_AttributeIndex> innerSurface;
     GS::Optional<API_AttributeIndex> edgeSurface;
+    GS::Array<CWGdlValue> gdl;
 };
 
 // Writes the fields of a frame item into `frame`. The width of the profile is a1 + a2 (split
@@ -3588,6 +3954,23 @@ static GS::Optional<GS::UniString> ApplyCWFrameSettings (const GS::ObjectState& 
         frame.material = index;
         frame.useOwnMaterial = true;
         request.surface = index;
+        // The frame objects of the library take their surface from these two parameters.
+        request.gdl.Push (CreateCWGdlBool ("bOverrideSurface", true, "surface", true));
+        request.gdl.Push (CreateCWGdlNumber ("matFrame", GetAttributeIndex (index), "surface", true));
+    }
+    // The API frame has no profile field: the profile of a profile based frame object is its
+    // Profile parameter (ac_beamProfileID of "Profiled Frame").
+    error = ResolveCWAttribute (os, "profileId", "profileName", API_ProfileID, index, found);
+    if (error.HasValue ()) {
+        return path + ": " + error.Get ();
+    }
+    if (found) {
+        request.profile = index;
+        request.gdl.Push (CreateCWGdlNumber ("ac_beamProfileID", GetAttributeIndex (index), "profile", false));
+    }
+    error = ReadCWGdlParameters (os, path, request.gdl);
+    if (error.HasValue ()) {
+        return error;
     }
     return {};
 }
@@ -3643,6 +4026,9 @@ static GS::Optional<GS::UniString> ApplyCWPanelSettings (const GS::ObjectState& 
     if (found) {
         panel.buildingMaterial = index;
         request.buildingMaterial = index;
+        // The panel object of the library ("CW Panel") is drawn with its own Building Material
+        // parameter, whose default is glass - not with API_CWPanelType::buildingMaterial.
+        request.gdl.Push (CreateCWGdlNumber ("panelBMat", GetAttributeIndex (index), "buildingMaterial", true));
     }
 
     error = ResolveCWAttribute (os, "surfaceId", "surfaceName", API_MaterialID, index, found);
@@ -3680,6 +4066,22 @@ static GS::Optional<GS::UniString> ApplyCWPanelSettings (const GS::ObjectState& 
     if (found) {
         SetCWOverriddenSurface (panel.cutSurfaceMaterial, index);
         request.edgeSurface = index;
+    }
+    // "CW Panel" has one surface for the whole panel body (matPanel, used when bOverrideSurface
+    // is on): the outer surface stands for it; another inner or edge surface stays an API field.
+    if (request.outerSurface.HasValue ()) {
+        request.gdl.Push (CreateCWGdlBool ("bOverrideSurface", true, "outerSurface", true));
+        request.gdl.Push (CreateCWGdlNumber ("matPanel", GetAttributeIndex (request.outerSurface.Get ()), "outerSurface", true));
+        if (request.innerSurface.HasValue () && request.innerSurface.Get () == request.outerSurface.Get ()) {
+            request.gdl.Push (CreateCWGdlNumber ("matPanel", GetAttributeIndex (request.outerSurface.Get ()), "innerSurface", true));
+        }
+        if (request.edgeSurface.HasValue () && request.edgeSurface.Get () == request.outerSurface.Get ()) {
+            request.gdl.Push (CreateCWGdlNumber ("matPanel", GetAttributeIndex (request.outerSurface.Get ()), "edgeSurface", true));
+        }
+    }
+    error = ReadCWGdlParameters (os, path, request.gdl);
+    if (error.HasValue ()) {
+        return error;
     }
     return {};
 }
@@ -3750,6 +4152,19 @@ static GS::Array<GS::UniString> GetNotKeptCWPanelFields (const API_CWPanelType& 
     checkSurface (panel.outerSurfaceMaterial, request.outerSurface, "outerSurface");
     checkSurface (panel.innerSurfaceMaterial, request.innerSurface, "innerSurface");
     checkSurface (panel.cutSurfaceMaterial, request.edgeSurface, "edgeSurface");
+    return notKept;
+}
+
+// SetCurtainWallSystemDefaults writes the class structures of the tool defaults only: the GDL
+// parameters of a class (profile, gdlParameters) are not part of them, so they are reported as
+// not kept there. CreateCurtainWalls and ModifyCurtainWalls write them on the placed subelements.
+static GS::Array<GS::UniString> WithUnwrittenCWGdlFields (GS::Array<GS::UniString> notKept, const GS::Array<CWGdlValue>& gdl)
+{
+    for (const CWGdlValue& value : gdl) {
+        if (!value.optional && !notKept.Contains (value.field)) {
+            notKept.Push (value.field);
+        }
+    }
     return notKept;
 }
 
@@ -3924,93 +4339,6 @@ GS::String SetCurtainWallSystemDefaultsCommand::GetName () const
     return "SetCurtainWallSystemDefaults";
 }
 
-static const char* CWFrameSettingsProperties = R"(
-                "width": {
-                    "type": "number",
-                    "description": "Visible (face) width of the frame profile, a1 + a2 in the API (split evenly).",
-                    "exclusiveMinimum": 0.0
-                },
-                "depth": {
-                    "type": "number",
-                    "description": "Depth of the frame profile perpendicular to the curtain wall, b1 + b2 in the API.",
-                    "exclusiveMinimum": 0.0
-                },
-                "offset": {
-                    "type": "number",
-                    "description": "The part of the depth on the outer side of the panels (b2); the rest (depth - offset) is on the inner side (b1). Without it the current outer part is kept (at most the depth).",
-                    "minimum": 0.0
-                },
-                "panelConnectionHole": {
-                    "type": "object",
-                    "description": "The slot the panels sit in.",
-                    "properties": {
-                        "depth": { "type": "number", "minimum": 0.0, "description": "Depth of the slot (d)." },
-                        "width": { "type": "number", "minimum": 0.0, "description": "Width of the slot (w)." }
-                    },
-                    "additionalProperties": false
-                },
-                "libraryPartName": {
-                    "type": "string",
-                    "description": "The frame object (library part) of the frame, e.g. one of the curtain wall frame objects of the loaded library. Makes the frame library part based."
-                },
-                "invisible": {
-                    "type": "boolean",
-                    "description": "true makes the frame Invisible (no geometry). false turns an invisible frame back to its library part."
-                },
-                "buildingMaterialId": {
-                    "$ref": "#/AttributeIdArrayItem",
-                    "description": "Building material of the frame."
-                },
-                "buildingMaterialName": {
-                    "type": "string",
-                    "description": "Building material of the frame, by name (when buildingMaterialId is not given)."
-                },
-                "surfaceId": {
-                    "$ref": "#/AttributeIdArrayItem",
-                    "description": "Surface of the frame. The frame then uses its own surface instead of the one of its library part."
-                },
-                "surfaceName": {
-                    "type": "string",
-                    "description": "Surface of the frame, by name (when surfaceId is not given)."
-                })";
-
-static const char* CWPanelSettingsProperties = R"(
-                "thickness": {
-                    "type": "number",
-                    "description": "Thickness of the panel.",
-                    "exclusiveMinimum": 0.0
-                },
-                "libraryPartName": {
-                    "type": "string",
-                    "description": "The panel object (library part) of the panel class. Makes the panel library part based."
-                },
-                "generic": {
-                    "type": "boolean",
-                    "description": "true makes the panel a generic (plain) panel instead of a library part based one."
-                },
-                "buildingMaterialId": {
-                    "$ref": "#/AttributeIdArrayItem",
-                    "description": "Building material of the panel. Glass or opaque is a matter of the building material and surfaces: the API has no glazing flag for a panel class."
-                },
-                "buildingMaterialName": {
-                    "type": "string",
-                    "description": "Building material of the panel, by name (when buildingMaterialId is not given)."
-                },
-                "surfaceId": {
-                    "$ref": "#/AttributeIdArrayItem",
-                    "description": "Surface of all faces of the panel (outer, inner and edge), overriding the building material's surface."
-                },
-                "surfaceName": {
-                    "type": "string",
-                    "description": "Surface of all faces of the panel, by name."
-                },
-                "outerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the outer face of the panel." },
-                "outerSurfaceName": { "type": "string", "description": "Surface of the outer face of the panel, by name." },
-                "innerSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the inner face of the panel." },
-                "innerSurfaceName": { "type": "string", "description": "Surface of the inner face of the panel, by name." },
-                "edgeSurfaceId": { "$ref": "#/AttributeIdArrayItem", "description": "Surface of the edges of the panel." },
-                "edgeSurfaceName": { "type": "string", "description": "Surface of the edges of the panel, by name." })";
-
 GS::Optional<GS::UniString> SetCurtainWallSystemDefaultsCommand::GetInputParametersSchema () const
 {
     GS::UniString schema = R"({
@@ -4018,7 +4346,7 @@ GS::Optional<GS::UniString> SetCurtainWallSystemDefaultsCommand::GetInputParamet
         "properties": {
             "frameClasses": {
                 "type": "array",
-                "description": "Frame classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written.",
+                "description": "Frame classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first frame class). Only the given fields are written. The tool defaults carry the class structures only: the surface a frame object is drawn with, profileId / profileName and gdlParameters are GDL parameters of the placed frames, which CreateCurtainWalls and ModifyCurtainWalls write (frameClasses there) - here profile and gdlParameters are reported in notKept.",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -4033,7 +4361,7 @@ GS::Optional<GS::UniString> SetCurtainWallSystemDefaultsCommand::GetInputParamet
             },
             "panelClasses": {
                 "type": "array",
-                "description": "Panel classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first panel class). Only the given fields are written.",
+                "description": "Panel classes of the Curtain Wall tool defaults to create or change, by name. A class with the given name is changed; otherwise a new class is added after the existing ones, copied from basedOn (or from the first panel class). Only the given fields are written. The building material and surface a panel object is drawn with are GDL parameters of the placed panels (panelBMat, bOverrideSurface, matPanel), which the tool defaults do not carry: define the classes in CreateCurtainWalls or ModifyCurtainWalls (panelClasses there) to get them onto the panels - here gdlParameters are reported in notKept.",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -4577,7 +4905,7 @@ GS::ObjectState SetCurtainWallSystemDefaultsCommand::Execute (const GS::ObjectSt
                 continue;
             }
             frameResults (CreateCWClassResult (state.name, APICWFrameClass_FirstCustomClass + static_cast<Int32> (kept.Get ()),
-                state.created ? "created" : "modified", GetNotKeptCWFrameFields (keptFrames[kept.Get ()], state.request)));
+                state.created ? "created" : "modified", WithUnwrittenCWGdlFields (GetNotKeptCWFrameFields (keptFrames[kept.Get ()], state.request), state.request.gdl)));
         }
 
         const auto& panelResults = response.AddList<GS::ObjectState> ("panelClasses");
@@ -4592,16 +4920,16 @@ GS::ObjectState SetCurtainWallSystemDefaultsCommand::Execute (const GS::ObjectSt
                 continue;
             }
             panelResults (CreateCWClassResult (state.name, APICWPanelClass_FirstCustomClass + static_cast<Int32> (kept.Get ()),
-                state.created ? "created" : "modified", GetNotKeptCWPanelFields (keptPanels[kept.Get ()], state.request)));
+                state.created ? "created" : "modified", WithUnwrittenCWGdlFields (GetNotKeptCWPanelFields (keptPanels[kept.Get ()], state.request), state.request.gdl)));
         }
 
         if (boundaryOS != nullptr) {
             response.Add ("boundaryFrame", boundaryError.HasValue () ? boundaryError.Get ()
-                : CreateCWFrameResult (GetNotKeptCWFrameFields (check.curtainWall.boundaryFrameData, boundaryRequest)));
+                : CreateCWFrameResult (WithUnwrittenCWGdlFields (GetNotKeptCWFrameFields (check.curtainWall.boundaryFrameData, boundaryRequest), boundaryRequest.gdl)));
         }
         if (cornerOS != nullptr) {
             response.Add ("cornerFrame", cornerError.HasValue () ? cornerError.Get ()
-                : CreateCWFrameResult (GetNotKeptCWFrameFields (check.curtainWall.cornerFrameData, cornerRequest)));
+                : CreateCWFrameResult (WithUnwrittenCWGdlFields (GetNotKeptCWFrameFields (check.curtainWall.cornerFrameData, cornerRequest), cornerRequest.gdl)));
         }
 
         const GS::ObjectState* favoriteOS = parameters.Get ("favorite");
@@ -4621,6 +4949,1607 @@ GS::ObjectState SetCurtainWallSystemDefaultsCommand::Execute (const GS::ObjectSt
             response.Add ("defaultsRestored", restore () == NoError);
         }
 
+        return NoError;
+    });
+
+    return response;
+}
+
+// ============================================================================
+// Frame and panel classes of ONE Curtain Wall - CreateCurtainWalls and ModifyCurtainWalls.
+//
+// Why the classes of SetCurtainWallSystemDefaults did not show (live, 2026-11-30: every panel
+// glass, the frames grey, 'surface' / 'generic' in notKept): the frames and panels of Archicad 22+
+// are library parts, and the objects of the Archicad library draw themselves from their own GDL
+// parameters - "CW Panel": building_material panelBMat (default: glass), and matPanel when
+// bOverrideSurface is on; the frame objects: ac_CWFrameBuildMat (this one Archicad fills from
+// API_CWFrameType::buildingMaterial), matFrame when bOverrideSurface is on, ac_beamProfileID for
+// the profile of "Profiled Frame". API_CWPanelType::buildingMaterial / outer-, inner-,
+// cutSurfaceMaterial and API_CWFrameType::material / useOwnMaterial are not connected to these
+// parameters, and API_CWPanelObjectTypeID has no effect either (the panel stays GDL based).
+//
+// So here the classes go three ways, and the result is read back from the placed subelements:
+//   1. the class structures in the memo of ACAPI_Element_Create (Do_CreateCurtainWall_UsingPattern
+//      of the API DevKit) or of ACAPI_Element_Change with APIMemoMask_CWallFrameClasses /
+//      CWallPanelClasses (Do_CurtainWall_Edit) - sizes, objects, thickness, building material;
+//   2. the GDL parameters of the class (surface, panel building material, profile, gdlParameters)
+//      on every frame / panel of the class (ACAPI_LibraryPart_ChangeAParameter +
+//      ACAPI_Element_Change with APIMemoMask_AddPars on the subelement);
+//   3. when a subelement does not keep them as a member of its class: the same with its classID
+//      set to Customized, as Do_CurtainWall_Edit customizes a panel.
+// NOT verified live (written while Archicad was in use); the response says what was kept.
+// ============================================================================
+
+struct CWClassChanges {
+    struct FrameItem { GS::UniString name; bool created = false; CWFrameRequest request; };
+    struct PanelItem { GS::UniString name; bool created = false; CWPanelRequest request; };
+    GS::Array<FrameItem> frames;
+    GS::Array<PanelItem> panels;
+    bool hasBoundary = false;
+    bool hasCorner = false;
+    bool hasBoundaryPosition = false;
+    CWFrameRequest boundary;
+    CWFrameRequest corner;
+
+    bool IsEmpty () const
+    {
+        return frames.IsEmpty () && panels.IsEmpty () && !hasBoundary && !hasCorner && !hasBoundaryPosition;
+    }
+};
+
+// The class list of an element memo: the count of the element, at most what the pointer holds.
+template <typename T>
+static GS::Array<T> GetCWClassArray (const T* classes, UInt32 count)
+{
+    GS::Array<T> all = GetCWClassArray (classes);
+    while (all.GetSize () > count) {
+        all.DeleteLast ();
+    }
+    return all;
+}
+
+// Writes the frameClasses / panelClasses / boundaryFrame / cornerFrame / boundaryFramePosition of
+// an item into the element and its memo (the class lists of the tool defaults, of the favorite or
+// of an existing curtain wall), and collects what was asked. Returns the reason when a field is
+// invalid; nothing is half-written into the model, the element is only a structure here.
+static GS::Optional<GS::UniString> ApplyCWClassDefinitions (const GS::ObjectState& parameters, API_Element& element, API_ElementMemo& memo, CWClassChanges& changes)
+{
+    GS::Array<GS::ObjectState> frameItems;
+    GS::Array<GS::ObjectState> panelItems;
+    parameters.Get ("frameClasses", frameItems);
+    parameters.Get ("panelClasses", panelItems);
+    const GS::ObjectState* boundaryOS = parameters.Get ("boundaryFrame");
+    const GS::ObjectState* cornerOS = parameters.Get ("cornerFrame");
+    GS::UniString boundaryFramePosition;
+    changes.hasBoundaryPosition = parameters.Get ("boundaryFramePosition", boundaryFramePosition);
+    if (frameItems.IsEmpty () && panelItems.IsEmpty () && boundaryOS == nullptr && cornerOS == nullptr && !changes.hasBoundaryPosition) {
+        return {};
+    }
+
+    GS::Array<API_CWFrameType> frameClasses = GetCWClassArray (memo.cWallFrameDefaults);
+    GS::Array<API_CWPanelType> panelClasses = GetCWClassArray (memo.cWallPanelDefaults);
+
+    for (UIndex i = 0; i < frameItems.GetSize (); ++i) {
+        const GS::ObjectState& item = frameItems[i];
+        const GS::UniString path = GS::UniString::Printf ("frameClasses[%u]", i);
+        CWClassChanges::FrameItem state;
+        if (!item.Get ("name", state.name) || state.name.IsEmpty ()) {
+            return path + ": missing or empty name.";
+        }
+        const GS::Optional<UIndex> existing = FindCWClassByName (frameClasses, state.name);
+        API_CWFrameType frame = {};
+        if (existing.HasValue ()) {
+            frame = frameClasses[existing.Get ()];
+        } else {
+            GS::UniString basedOn;
+            if (item.Get ("basedOn", basedOn)) {
+                const GS::Optional<UIndex> source = FindCWClassByName (frameClasses, basedOn);
+                if (!source.HasValue ()) {
+                    return path + GS::UniString::Printf (": no frame class named '%T' to copy (basedOn).", basedOn.ToPrintf ());
+                }
+                frame = frameClasses[source.Get ()];
+            } else if (!frameClasses.IsEmpty ()) {
+                frame = frameClasses[0];
+            } else {
+                frame = element.curtainWall.boundaryFrameData;
+            }
+            frame.defaultSubElem = false;
+            SetCWClassName (frame.className, state.name);
+            state.created = true;
+        }
+        const GS::Optional<GS::UniString> error = ApplyCWFrameSettings (item, path, frame, state.request);
+        if (error.HasValue ()) {
+            return error;
+        }
+        if (existing.HasValue ()) {
+            frameClasses[existing.Get ()] = frame;
+        } else {
+            frameClasses.Push (frame);
+        }
+        changes.frames.Push (state);
+    }
+
+    for (UIndex i = 0; i < panelItems.GetSize (); ++i) {
+        const GS::ObjectState& item = panelItems[i];
+        const GS::UniString path = GS::UniString::Printf ("panelClasses[%u]", i);
+        CWClassChanges::PanelItem state;
+        if (!item.Get ("name", state.name) || state.name.IsEmpty ()) {
+            return path + ": missing or empty name.";
+        }
+        const GS::Optional<UIndex> existing = FindCWClassByName (panelClasses, state.name);
+        API_CWPanelType panel = {};
+        if (existing.HasValue ()) {
+            panel = panelClasses[existing.Get ()];
+        } else {
+            GS::UniString basedOn;
+            if (item.Get ("basedOn", basedOn)) {
+                const GS::Optional<UIndex> source = FindCWClassByName (panelClasses, basedOn);
+                if (!source.HasValue ()) {
+                    return path + GS::UniString::Printf (": no panel class named '%T' to copy (basedOn).", basedOn.ToPrintf ());
+                }
+                panel = panelClasses[source.Get ()];
+            } else if (!panelClasses.IsEmpty ()) {
+                panel = panelClasses[0];
+            } else {
+                return path + ": the curtain wall has no panel class to copy a new one from.";
+            }
+            panel.defaultSubElem = false;
+            SetCWClassName (panel.className, state.name);
+            state.created = true;
+        }
+        const GS::Optional<GS::UniString> error = ApplyCWPanelSettings (item, path, panel, state.request);
+        if (error.HasValue ()) {
+            return error;
+        }
+        if (existing.HasValue ()) {
+            panelClasses[existing.Get ()] = panel;
+        } else {
+            panelClasses.Push (panel);
+        }
+        changes.panels.Push (state);
+    }
+
+    if (boundaryOS != nullptr) {
+        API_CWFrameType frame = element.curtainWall.boundaryFrameData;
+        const GS::Optional<GS::UniString> error = ApplyCWFrameSettings (*boundaryOS, "boundaryFrame", frame, changes.boundary);
+        if (error.HasValue ()) {
+            return error;
+        }
+        element.curtainWall.boundaryFrameData = frame;
+        changes.hasBoundary = true;
+    }
+    if (cornerOS != nullptr) {
+        API_CWFrameType frame = element.curtainWall.cornerFrameData;
+        const GS::Optional<GS::UniString> error = ApplyCWFrameSettings (*cornerOS, "cornerFrame", frame, changes.corner);
+        if (error.HasValue ()) {
+            return error;
+        }
+        element.curtainWall.cornerFrameData = frame;
+        changes.hasCorner = true;
+    }
+    if (changes.hasBoundaryPosition) {
+        if (boundaryFramePosition == "Outside") {
+            element.curtainWall.boundaryFramePosition = APICW_Boundary_OutSide;
+        } else if (boundaryFramePosition == "Center") {
+            element.curtainWall.boundaryFramePosition = APICW_Boundary_Center;
+        } else if (boundaryFramePosition == "Inside") {
+            element.curtainWall.boundaryFramePosition = APICW_Boundary_Inside;
+        } else {
+            return GS::UniString ("boundaryFramePosition must be 'Outside', 'Center' or 'Inside'.");
+        }
+    }
+
+    if (!frameItems.IsEmpty ()) {
+        SetCWClassArray (memo.cWallFrameDefaults, frameClasses);
+        element.curtainWall.nFrameDefaults = frameClasses.GetSize ();
+    }
+    if (!panelItems.IsEmpty ()) {
+        SetCWClassArray (memo.cWallPanelDefaults, panelClasses);
+        element.curtainWall.nPanelDefaults = panelClasses.GetSize ();
+    }
+    return {};
+}
+
+static GS::Optional<GS::UniString> ApplyCWClassDefinitionsOfItem (const GS::ObjectState& parameters, API_Element& element, API_ElementMemo& memo)
+{
+    CWClassChanges changes;
+    return ApplyCWClassDefinitions (parameters, element, memo, changes);
+}
+
+// ---- GDL parameters of a placed frame or panel -----------------------------------------------
+
+static void DisposeCWAddPars (API_AddParType**& params)
+{
+    if (params != nullptr) {
+        ACAPI_DisposeAddParHdl (&params);
+        params = nullptr;
+    }
+}
+
+static const API_AddParType* FindCWAddPar (API_AddParType** params, const GS::String& name)
+{
+    if (params == nullptr) {
+        return nullptr;
+    }
+    const GSSize nParams = BMGetHandleSize (reinterpret_cast<GSHandle> (params)) / sizeof (API_AddParType);
+    const GS::UniString wanted (name.ToCStr ());
+    for (GSIndex i = 0; i < nParams; ++i) {
+        const API_AddParType& par = (*params)[i];
+        // GDL variable names are not case sensitive.
+        if (par.typeID != APIParT_Separator && GS::UniString (par.name).Compare (wanted, CaseInsensitive) == GS::UniString::Equal) {
+            return &par;
+        }
+    }
+    return nullptr;
+}
+
+static bool IsCWStringAddPar (const API_AddParType& par)
+{
+    return par.typeID == APIParT_CString || par.typeID == APIParT_Title;
+}
+
+// The value of `value` in the terms of the parameter: a number (an attribute named by a string
+// becomes its index), or a string for a string parameter. False when it does not fit.
+static bool ResolveCWGdlValue (const API_AddParType& par, const CWGdlValue& value, double& number, GS::UniString& string)
+{
+    if (IsCWStringAddPar (par)) {
+        if (value.kind != CWGdlValue::String) {
+            return false;
+        }
+        string = value.string;
+        return true;
+    }
+    if (value.kind != CWGdlValue::String) {
+        number = value.number;
+        return true;
+    }
+    API_AttrTypeID attrType = API_ZombieAttrID;
+    switch (par.typeID) {
+        case APIParT_Mater:             attrType = API_MaterialID; break;
+        case APIParT_BuildingMaterial:  attrType = API_BuildingMaterialID; break;
+        case APIParT_Profile:           attrType = API_ProfileID; break;
+        case APIParT_FillPat:           attrType = API_FilltypeID; break;
+        case APIParT_LineTyp:           attrType = API_LinetypeID; break;
+        default:                        return false;
+    }
+    API_Attribute attribute = {};
+    attribute.header.typeID = attrType;
+    GS::UniString name = value.string;
+    attribute.header.uniStringNamePtr = &name;
+    if (ACAPI_Attribute_Get (&attribute) != NoError) {
+        return false;
+    }
+    number = GetAttributeIndex (attribute.header.index);
+    return true;
+}
+
+static GS::ObjectState CreateCWGdlValueOS (const API_AddParType& par)
+{
+    GS::ObjectState os;
+    os.Add ("name", GS::UniString (par.name));
+    if (par.typeMod != API_ParSimple) {
+        os.Add ("value", GS::UniString ("(array)"));
+    } else if (IsCWStringAddPar (par)) {
+        os.Add ("value", GS::UniString (par.value.uStr));
+    } else if (par.typeID == APIParT_Boolean) {
+        os.Add ("value", par.value.real != 0.0);
+    } else if (par.typeID == APIParT_Integer || par.typeID == APIParT_Mater || par.typeID == APIParT_BuildingMaterial || par.typeID == APIParT_Profile ||
+               par.typeID == APIParT_FillPat || par.typeID == APIParT_LineTyp || par.typeID == APIParT_PenCol) {
+        os.Add ("value", static_cast<Int32> (std::lround (par.value.real)));
+    } else {
+        os.Add ("value", par.value.real);
+    }
+    return os;
+}
+
+// One look at (and optionally one write into) the GDL parameters of a placed frame or panel.
+struct CWGdlPass {
+    GSErrCode error = NoError;
+    GS::Array<UIndex> missing;      // the values the object has no (simple) parameter for
+    GS::Array<UIndex> different;    // the values the object did not have when it was opened
+    API_AddParType** params = nullptr;  // with write: the parameter list after the changes, to commit; the caller disposes it
+    GS::Array<GS::ObjectState> read;    // the parameters of `values` as they were found
+};
+
+static CWGdlPass RunCWGdlPass (const API_Element& subelement, const GS::Array<CWGdlValue>& values, bool write)
+{
+    CWGdlPass pass;
+    API_ParamOwnerType paramOwner = {};
+    paramOwner.libInd = -1;
+#ifdef ServerMainVers_2600
+    paramOwner.type = subelement.header.type;
+#else
+    paramOwner.typeID = subelement.header.typeID;
+#endif
+    paramOwner.guid = subelement.header.guid;
+    pass.error = ACAPI_LibraryPart_OpenParameters (&paramOwner);
+    if (pass.error != NoError) {
+        return pass;
+    }
+    API_GetParamsType getParams = {};
+    pass.error = ACAPI_LibraryPart_GetActParameters (&getParams);
+    if (pass.error == NoError) {
+        bool changed = false;
+        for (UIndex i = 0; i < values.GetSize (); ++i) {
+            const CWGdlValue& value = values[i];
+            const API_AddParType* par = FindCWAddPar (getParams.params, value.name);
+            if (par == nullptr || par->typeMod != API_ParSimple) {
+                pass.missing.Push (i);
+                continue;
+            }
+            pass.read.Push (CreateCWGdlValueOS (*par));
+            double number = 0.0;
+            GS::UniString string;
+            if (!ResolveCWGdlValue (*par, value, number, string)) {
+                pass.different.Push (i);
+                continue;
+            }
+            const bool same = IsCWStringAddPar (*par) ? GS::UniString (par->value.uStr) == string
+                            : par->typeID == APIParT_Boolean ? (par->value.real != 0.0) == (number != 0.0)
+                            : std::abs (par->value.real - number) <= CurtainWallDefaultsEps;
+            if (same) {
+                continue;
+            }
+            pass.different.Push (i);
+            if (!write) {
+                continue;
+            }
+            API_ChangeParamType change = {};
+            CHTruncate (par->name, change.name, API_NameLen);
+            GS::uchar_t stringBuffer[API_UAddParStrLen] = {};
+            if (IsCWStringAddPar (*par)) {
+                GS::ucscpy (stringBuffer, string.ToUStr (0, GS::Min (string.GetLength (), static_cast<USize> (API_UAddParStrLen - 1))).Get ());
+                change.uStrValue = stringBuffer;
+            } else {
+                change.realValue = number;
+            }
+            if (ACAPI_LibraryPart_ChangeAParameter (&change) == NoError) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            // The list after the parameter script ran, as SetGDLParametersOfElements commits it.
+            DisposeCWAddPars (getParams.params);
+            pass.error = ACAPI_LibraryPart_GetActParameters (&getParams);
+            if (pass.error == NoError) {
+                pass.params = getParams.params;
+                getParams.params = nullptr;
+            }
+        }
+    }
+    ACAPI_LibraryPart_CloseParameters ();
+    DisposeCWAddPars (getParams.params);
+    return pass;
+}
+
+enum class CWSubelementWrite { Auto, Parameters, Customized, None };
+
+static bool ParseCWSubelementWrite (const GS::ObjectState& parameters, CWSubelementWrite& mode)
+{
+    mode = CWSubelementWrite::Auto;
+    GS::UniString text;
+    if (!parameters.Get ("subelementWrite", text) || text == "auto") {
+        return true;
+    }
+    if (text == "parameters") {
+        mode = CWSubelementWrite::Parameters;
+    } else if (text == "customized") {
+        mode = CWSubelementWrite::Customized;
+    } else if (text == "none") {
+        mode = CWSubelementWrite::None;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// What became of one class (or of the boundary / corner frames) on the placed subelements.
+struct CWClassOutcome {
+    GS::Array<API_Guid> subelements;
+    UInt32 alreadySet = 0;     // subelements that had the GDL parameters without a write
+    UInt32 written = 0;        // ... that kept them written as members of their class
+    UInt32 customized = 0;     // ... that kept them as customized subelements
+    UInt32 failed = 0;         // ... that did not keep them (or could not be opened)
+    GSErrCode firstError = NoError;
+    GS::Array<GS::UniString> gdlDecided;    // input fields a GDL parameter of the object stands for
+    GS::Array<GS::UniString> notKept;
+    GS::Array<GS::ObjectState> gdlRead;     // the GDL parameters of the first subelement, after the write
+
+    static void AddUnique (GS::Array<GS::UniString>& list, const GS::UniString& field)
+    {
+        if (!list.Contains (field)) {
+            list.Push (field);
+        }
+    }
+};
+
+static GSErrCode CommitCWSubelementGdl (const API_Element& subelement, API_AddParType** params, bool customize)
+{
+    API_Element changed = subelement;
+    API_Element mask = {};
+    ACAPI_ELEMENT_MASK_CLEAR (mask);
+    if (customize) {
+        if (GetElemTypeId (subelement.header) == API_CurtainWallPanelID) {
+            changed.cwPanel.classID = APICWPanelClass_Customized;
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, classID);
+        } else {
+            changed.cwFrame.classID = APICWFrameClass_Customized;
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, classID);
+        }
+    }
+    API_ElementMemo memo = {};
+    memo.params = params;
+    return ACAPI_Element_Change (&changed, &mask, &memo, APIMemoMask_AddPars, true);
+}
+
+// Writes the GDL values of a class on one of its placed subelements and checks them by reading
+// the parameters again. `preferCustomized` remembers, within one curtain wall, that the plain
+// write did not hold, so the rest goes the customized way at once.
+static void WriteCWSubelementGdl (const API_Guid& guid, const GS::Array<CWGdlValue>& values, CWSubelementWrite mode, bool& preferCustomized,
+                                  CWClassOutcome& outcome, bool keepRead)
+{
+    API_Element subelement = {};
+    subelement.header.guid = guid;
+    GSErrCode err = ACAPI_Element_Get (&subelement);
+    if (err != NoError) {
+        ++outcome.failed;
+        if (outcome.firstError == NoError) {
+            outcome.firstError = err;
+        }
+        return;
+    }
+
+    const bool write = mode != CWSubelementWrite::None;
+    CWGdlPass pass = RunCWGdlPass (subelement, values, write);
+    if (pass.error != NoError) {
+        DisposeCWAddPars (pass.params);
+        ++outcome.failed;
+        if (outcome.firstError == NoError) {
+            outcome.firstError = pass.error;
+        }
+        for (const CWGdlValue& value : values) {
+            if (!value.optional) {
+                CWClassOutcome::AddUnique (outcome.notKept, value.field);
+            }
+        }
+        return;
+    }
+    for (UIndex i = 0; i < values.GetSize (); ++i) {
+        if (pass.missing.Contains (i)) {
+            // An asked parameter the object does not have; a mapped one (optional) leaves the
+            // verdict to the API field.
+            if (!values[i].optional) {
+                CWClassOutcome::AddUnique (outcome.notKept, values[i].field);
+            }
+        } else {
+            CWClassOutcome::AddUnique (outcome.gdlDecided, values[i].field);
+        }
+    }
+
+    bool customized = false;
+    bool wrote = false;
+    if (!pass.different.IsEmpty () && write) {
+        if (pass.params != nullptr) {
+            customized = mode == CWSubelementWrite::Customized || (mode == CWSubelementWrite::Auto && preferCustomized);
+            err = CommitCWSubelementGdl (subelement, pass.params, customized);
+            wrote = true;
+        }
+        DisposeCWAddPars (pass.params);
+        pass = RunCWGdlPass (subelement, values, false);
+        if ((err != NoError || !pass.different.IsEmpty ()) && mode == CWSubelementWrite::Auto && !customized) {
+            CWGdlPass second = RunCWGdlPass (subelement, values, true);
+            if (second.error == NoError && second.params != nullptr) {
+                err = CommitCWSubelementGdl (subelement, second.params, true);
+                customized = true;
+                wrote = true;
+            }
+            DisposeCWAddPars (second.params);
+            pass = RunCWGdlPass (subelement, values, false);
+            if (customized && err == NoError && pass.error == NoError && pass.different.IsEmpty ()) {
+                preferCustomized = true;
+            }
+        }
+        if (err != NoError && outcome.firstError == NoError) {
+            outcome.firstError = err;
+        }
+    }
+    DisposeCWAddPars (pass.params);
+
+    if (pass.error != NoError || !pass.different.IsEmpty ()) {
+        ++outcome.failed;
+        for (UIndex i : pass.different) {
+            CWClassOutcome::AddUnique (outcome.notKept, values[i].field);
+        }
+    } else if (!wrote) {
+        ++outcome.alreadySet;
+    } else if (customized) {
+        ++outcome.customized;
+    } else {
+        ++outcome.written;
+    }
+    if (keepRead) {
+        outcome.gdlRead = pass.read;
+    }
+}
+
+// ---- reading a class back ----------------------------------------------------------------------
+
+static GS::UniString GetCWLibraryPartName (Int32 libInd)
+{
+    if (libInd <= 0) {
+        return GS::UniString ();
+    }
+    API_LibPart libPart = {};
+    libPart.index = libInd;
+    GS::UniString name;
+    if (ACAPI_LibraryPart_Get (&libPart) == NoError) {
+        name = GS::UniString (libPart.docu_UName);
+    }
+    delete libPart.location;
+    return name;
+}
+
+static GS::ObjectState CreateCWAttributeOS (API_AttrTypeID typeId, const API_AttributeIndex& index)
+{
+    GS::ObjectState os;
+    os.Add ("index", GetAttributeIndex (index));
+    API_Attribute attribute = {};
+    attribute.header.typeID = typeId;
+    attribute.header.index = index;
+    GS::UniString name;
+    attribute.header.uniStringNamePtr = &name;
+    if (ACAPI_Attribute_Get (&attribute) == NoError) {
+        os.Add ("name", name);
+    }
+    return os;
+}
+
+GS::ObjectState CreateCWFrameSettingsObjectState (const API_CWFrameType& frame)
+{
+    GS::ObjectState os;
+    os.Add ("width", frame.a1 + frame.a2);
+    os.Add ("depth", frame.b1 + frame.b2);
+    os.Add ("offset", frame.b2);
+    os.Add ("panelConnectionHole", GS::ObjectState ("depth", frame.d, "width", frame.w));
+    os.Add ("invisible", frame.objectType == APICWFrObjectType_Invisible);
+    const GS::UniString libraryPartName = GetCWLibraryPartName (frame.libInd);
+    if (!libraryPartName.IsEmpty ()) {
+        os.Add ("libraryPartName", libraryPartName);
+    }
+    os.Add ("buildingMaterial", CreateCWAttributeOS (API_BuildingMaterialID, frame.buildingMaterial));
+    os.Add ("useOwnSurface", frame.useOwnMaterial);
+    os.Add ("surface", CreateCWAttributeOS (API_MaterialID, frame.material));
+    return os;
+}
+
+GS::ObjectState CreateCWPanelSettingsObjectState (const API_CWPanelType& panel)
+{
+    GS::ObjectState os;
+    os.Add ("thickness", panel.thickness);
+    os.Add ("generic", panel.objectType == APICWPaObjectType_Generic);
+    const GS::UniString libraryPartName = GetCWLibraryPartName (panel.libInd);
+    if (!libraryPartName.IsEmpty ()) {
+        os.Add ("libraryPartName", libraryPartName);
+    }
+    os.Add ("buildingMaterial", CreateCWAttributeOS (API_BuildingMaterialID, panel.buildingMaterial));
+    const auto addSurface = [&os] (const char* field, const API_OverriddenAttribute& attr) {
+        API_AttributeIndex index = {};
+        if (GetCWOverriddenSurface (attr, index)) {
+            os.Add (field, CreateCWAttributeOS (API_MaterialID, index));
+        }
+    };
+    addSurface ("outerSurface", panel.outerSurfaceMaterial);
+    addSurface ("innerSurface", panel.innerSurfaceMaterial);
+    addSurface ("edgeSurface", panel.cutSurfaceMaterial);
+    return os;
+}
+
+static const char* GetCWPatternLogicName (API_CWSegmentPatternLogicID logic)
+{
+    return logic == APICWSePL_FixedSizes ? "FixedSizes" : logic == APICWSePL_BestDivision ? "BestDivision" : "NumberOfDivisions";
+}
+
+static const char* GetCWPatternOriginName (API_CWSegmentGridOrigPosTypeID origin)
+{
+    return origin == APICWSeGridOrigin_StartWithPattern ? "StartWithPattern"
+         : origin == APICWSeGridOrigin_StartFromCenter ? "StartFromCenter"
+         : origin == APICWSeGridOrigin_AlignToCenter ? "AlignToCenter" : "EndWithPattern";
+}
+
+static GS::ObjectState CreateCWPatternObjectState (const API_CWSegmentPatternData& pattern)
+{
+    GS::ObjectState os;
+    const auto& sizes = os.AddList<double> ("sizes");
+    for (UInt32 i = 0; i < pattern.nPattern && pattern.pattern != nullptr; ++i) {
+        sizes (pattern.pattern[i]);
+    }
+    os.Add ("logic", GS::UniString (GetCWPatternLogicName (pattern.logic)));
+    os.Add ("origin", GS::UniString (GetCWPatternOriginName (pattern.gridOriginType)));
+    const auto& flexible = os.AddList<Int32> ("flexibleIndices");
+    for (UInt32 i = 0; i < pattern.nFlexibleIDs && pattern.flexibleIDs != nullptr; ++i) {
+        flexible (static_cast<Int32> (pattern.flexibleIDs[i]));
+    }
+    return os;
+}
+
+// The system of a placed curtain wall for GetDetailsOfElements: its frame and panel classes, the
+// boundary and corner frames and the pattern with the classes of its cells (the default scheme of
+// the curtain wall, as ACAPI_Element_GetMemo gives it).
+void AddCurtainWallSystemDetails (GS::ObjectState& details, const API_Element& curtainWall)
+{
+    API_ElementMemo memo = {};
+    const GS::OnExit memoGuard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    const UInt64 memoMask = APIMemoMask_CWSegPrimaryPattern | APIMemoMask_CWSegSecPattern | APIMemoMask_CWSegPanelPattern |
+                            APIMemoMask_CWallFrameClasses | APIMemoMask_CWallPanelClasses;
+    if (ACAPI_Element_GetMemo (curtainWall.header.guid, &memo, memoMask) != NoError) {
+        return;
+    }
+    const GS::Array<API_CWFrameType> frameClasses = GetCWClassArray (memo.cWallFrameDefaults, curtainWall.curtainWall.nFrameDefaults);
+    const GS::Array<API_CWPanelType> panelClasses = GetCWClassArray (memo.cWallPanelDefaults, curtainWall.curtainWall.nPanelDefaults);
+
+    const auto& frameList = details.AddList<GS::ObjectState> ("frameClasses");
+    for (UIndex i = 0; i < frameClasses.GetSize (); ++i) {
+        GS::ObjectState os = CreateCWFrameSettingsObjectState (frameClasses[i]);
+        os.Add ("name", GetCWClassName (frameClasses[i].className));
+        os.Add ("classIndex", APICWFrameClass_FirstCustomClass + static_cast<Int32> (i));
+        frameList (os);
+    }
+    const auto& panelList = details.AddList<GS::ObjectState> ("panelClasses");
+    for (UIndex i = 0; i < panelClasses.GetSize (); ++i) {
+        GS::ObjectState os = CreateCWPanelSettingsObjectState (panelClasses[i]);
+        os.Add ("name", GetCWClassName (panelClasses[i].className));
+        os.Add ("classIndex", APICWPanelClass_FirstCustomClass + static_cast<Int32> (i));
+        panelList (os);
+    }
+    details.Add ("boundaryFrame", CreateCWFrameSettingsObjectState (curtainWall.curtainWall.boundaryFrameData));
+    details.Add ("cornerFrame", CreateCWFrameSettingsObjectState (curtainWall.curtainWall.cornerFrameData));
+    details.Add ("boundaryFramePosition", GS::UniString (
+        curtainWall.curtainWall.boundaryFramePosition == APICW_Boundary_OutSide ? "Outside" :
+        curtainWall.curtainWall.boundaryFramePosition == APICW_Boundary_Inside ? "Inside" : "Center"));
+    details.Add ("primaryPattern", CreateCWPatternObjectState (memo.cWSegPrimaryPattern));
+    details.Add ("secondaryPattern", CreateCWPatternObjectState (memo.cWSegSecondaryPattern));
+
+    const UInt32 nColumns = memo.cWSegPrimaryPattern.nPattern;
+    const UInt32 nRows = memo.cWSegSecondaryPattern.nPattern;
+    const UInt32 nStoredCells = memo.cWSegPatternCells != nullptr
+        ? static_cast<UInt32> (BMpGetSize (reinterpret_cast<GSPtr> (memo.cWSegPatternCells)) / sizeof (API_CWSegmentPatternCellData))
+        : 0;
+    const auto& cellList = details.AddList<GS::ObjectState> ("cells");
+    for (UInt32 row = 0; row < nRows; ++row) {
+        for (UInt32 column = 0; column < nColumns; ++column) {
+            const UInt32 index = row * nColumns + column;
+            if (index >= nStoredCells) {
+                continue;
+            }
+            const API_CWSegmentPatternCellData& cell = memo.cWSegPatternCells[index];
+            GS::ObjectState os;
+            os.Add ("columnIndex", static_cast<Int32> (column));
+            os.Add ("rowIndex", static_cast<Int32> (row));
+            os.Add ("panelClassIndex", static_cast<Int32> (cell.leftPanelID));
+            os.Add ("rightPanelClassIndex", static_cast<Int32> (cell.rightPanelID));
+            os.Add ("leftFrameClassIndex", static_cast<Int32> (cell.leftFrameID));
+            os.Add ("bottomFrameClassIndex", static_cast<Int32> (cell.bottomFrameID));
+            os.Add ("crossingFrameType", GS::UniString (
+                cell.crossingFrameType == APICWCFT_FromBottomLeftToTopRight ? "FromBottomLeftToTopRight" :
+                cell.crossingFrameType == APICWCFT_FromTopLeftToBottomRight ? "FromTopLeftToBottomRight" : "None"));
+            os.Add ("crossingFrameClassIndex", static_cast<Int32> (cell.crossingFrameID));
+            cellList (os);
+        }
+    }
+}
+
+// ---- the report of one curtain wall --------------------------------------------------------------
+
+static GS::UniString JoinCWFields (const GS::Array<GS::UniString>& fields)
+{
+    GS::UniString joined;
+    for (const GS::UniString& field : fields) {
+        if (!joined.IsEmpty ()) {
+            joined += ", ";
+        }
+        joined += field;
+    }
+    return joined;
+}
+
+// Adds the counts, notKept, the write statistics, the GDL parameters read and (optionally) the
+// element ids of one class to its report item. Returns the fields that were not kept.
+static GS::Array<GS::UniString> AddCWOutcomeToReport (GS::ObjectState& os, const CWClassOutcome& outcome, const GS::Array<GS::UniString>& structNotKept, bool hasGdl,
+                                                      bool listSubelements, const char* countField)
+{
+    os.Add (countField, static_cast<Int32> (outcome.subelements.GetSize ()));
+
+    // A field with a GDL parameter of the object behind it is judged by that parameter on the
+    // placed subelements (it is what Archicad draws); the rest by the API structure.
+    GS::Array<GS::UniString> notKept;
+    for (const GS::UniString& field : structNotKept) {
+        if (!outcome.gdlDecided.Contains (field)) {
+            CWClassOutcome::AddUnique (notKept, field);
+        }
+    }
+    for (const GS::UniString& field : outcome.notKept) {
+        CWClassOutcome::AddUnique (notKept, field);
+    }
+    if (!notKept.IsEmpty ()) {
+        const auto& list = os.AddList<GS::UniString> ("notKept");
+        for (const GS::UniString& field : notKept) {
+            list (field);
+        }
+    }
+    if (hasGdl) {
+        GS::ObjectState written;
+        written.Add ("alreadySet", static_cast<Int32> (outcome.alreadySet));
+        written.Add ("parameters", static_cast<Int32> (outcome.written));
+        written.Add ("customized", static_cast<Int32> (outcome.customized));
+        written.Add ("failed", static_cast<Int32> (outcome.failed));
+        if (outcome.firstError != NoError) {
+            written.Add ("firstError", static_cast<Int32> (outcome.firstError));
+        }
+        os.Add ("subelementWrite", written);
+        if (outcome.subelements.IsEmpty ()) {
+            os.Add ("warning", GS::UniString ("No frame or panel of the curtain wall is of this class: its GDL parameters (surface, panel building material, profile, gdlParameters) were neither written nor checked."));
+        }
+    }
+    if (!outcome.gdlRead.IsEmpty ()) {
+        const auto& list = os.AddList<GS::ObjectState> ("gdlParameters");
+        for (const GS::ObjectState& parameter : outcome.gdlRead) {
+            list (parameter);
+        }
+    }
+    if (listSubelements) {
+        const auto& list = os.AddList<GS::ObjectState> ("elements");
+        for (const API_Guid& guid : outcome.subelements) {
+            list (CreateElementIdObjectState (guid));
+        }
+    }
+    return notKept;
+}
+
+// The GDL parameters reported for a class nobody asked a parameter of: the ones the objects of
+// the Archicad library draw their material and profile from.
+static GS::Array<CWGdlValue> GetCWWellKnownGdl (bool isFrame)
+{
+    GS::Array<CWGdlValue> values;
+    if (isFrame) {
+        values.Push (CreateCWGdlNumber ("ac_CWFrameBuildMat", 0.0, "", true));
+        values.Push (CreateCWGdlBool ("bOverrideSurface", false, "", true));
+        values.Push (CreateCWGdlNumber ("matFrame", 0.0, "", true));
+        values.Push (CreateCWGdlNumber ("ac_beamProfileID", 0.0, "", true));
+    } else {
+        values.Push (CreateCWGdlNumber ("panelBMat", 0.0, "", true));
+        values.Push (CreateCWGdlBool ("bOverrideSurface", false, "", true));
+        values.Push (CreateCWGdlNumber ("matPanel", 0.0, "", true));
+    }
+    return values;
+}
+
+static void ReadCWWellKnownGdl (const API_Guid& guid, bool isFrame, CWClassOutcome& outcome)
+{
+    API_Element subelement = {};
+    subelement.header.guid = guid;
+    if (ACAPI_Element_Get (&subelement) != NoError) {
+        return;
+    }
+    CWGdlPass pass = RunCWGdlPass (subelement, GetCWWellKnownGdl (isFrame), false);
+    DisposeCWAddPars (pass.params);
+    if (pass.error == NoError) {
+        outcome.gdlRead = pass.read;
+    }
+}
+
+// Writes the GDL values of a class on all of its subelements. In the 'auto' mode the first
+// subelement is looked at once more after the last one was written: when Archicad took its
+// parameters back while the others were changed (a member of a class follows its class), the
+// whole class is written again as customized subelements.
+static void WriteCWClassGdl (const GS::Array<CWGdlValue>& values, CWSubelementWrite mode, bool& preferCustomized, CWClassOutcome& outcome)
+{
+    const auto writeAll = [&] (CWSubelementWrite writeMode) {
+        for (UIndex i = 0; i < outcome.subelements.GetSize (); ++i) {
+            WriteCWSubelementGdl (outcome.subelements[i], values, writeMode, preferCustomized, outcome, i == 0);
+        }
+    };
+    writeAll (mode);
+    if (mode != CWSubelementWrite::Auto || outcome.written == 0 || outcome.subelements.GetSize () < 2) {
+        return;
+    }
+    API_Element first = {};
+    first.header.guid = outcome.subelements[0];
+    if (ACAPI_Element_Get (&first) != NoError) {
+        return;
+    }
+    CWGdlPass check = RunCWGdlPass (first, values, false);
+    DisposeCWAddPars (check.params);
+    if (check.error == NoError && check.different.IsEmpty ()) {
+        return;
+    }
+    outcome.alreadySet = 0;
+    outcome.written = 0;
+    outcome.customized = 0;
+    outcome.failed = 0;
+    outcome.notKept.Clear ();
+    outcome.gdlDecided.Clear ();
+    preferCustomized = true;
+    writeAll (CWSubelementWrite::Customized);
+}
+
+static void SetFullCWMask (API_CWFrameType& maskField)
+{
+    memset (&maskField, 0xFF, sizeof (API_CWFrameType));
+}
+
+// Writes the GDL parameters of the classes of `parameters` on the frames and panels of the placed
+// curtain wall, reads everything back and returns the 'curtainWall' report with the warnings.
+// With retryClassChange the class structures are first written once more with
+// ACAPI_Element_Change when the curtain wall does not have them as asked (after a Create).
+static GS::ObjectState FinishCurtainWallClasses (const API_Guid& cwGuid, const GS::ObjectState& parameters, bool retryClassChange, GS::Array<GS::UniString>& warnings)
+{
+    GS::ObjectState report;
+    bool listSubelements = false;
+    parameters.Get ("listSubelements", listSubelements);
+    bool readBackAll = false;
+    parameters.Get ("readBack", readBackAll);
+    CWSubelementWrite mode = CWSubelementWrite::Auto;
+    ParseCWSubelementWrite (parameters, mode);
+
+    const UInt64 classMask = APIMemoMask_CWallFrameClasses | APIMemoMask_CWallPanelClasses;
+    API_Element element = {};
+    API_ElementMemo memo = {};
+    const GS::OnExit memoGuard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    const auto read = [&] () -> GSErrCode {
+        ACAPI_DisposeElemMemoHdls (&memo);
+        memo = {};
+        element = {};
+        element.header.guid = cwGuid;
+        GSErrCode readErr = ACAPI_Element_Get (&element);
+        if (readErr == NoError) {
+            readErr = ACAPI_Element_GetMemo (cwGuid, &memo, classMask | APIMemoMask_CWallFrames | APIMemoMask_CWallPanels);
+        }
+        return readErr;
+    };
+    GSErrCode err = read ();
+    if (err != NoError) {
+        report.Add ("error", CreateErrorResponse (err, "The curtain wall could not be read back."));
+        warnings.Push ("The curtain wall could not be read back, its classes are not verified.");
+        return report;
+    }
+
+    // What the item asks, applied to a copy of the classes of the curtain wall as they are now.
+    CWClassChanges changes;
+    {
+        API_Element wanted = element;
+        API_ElementMemo wantedMemo = {};
+        const GS::OnExit wantedGuard ([&wantedMemo] () { ACAPI_DisposeElemMemoHdls (&wantedMemo); });
+        err = ACAPI_Element_GetMemo (cwGuid, &wantedMemo, classMask);
+        GS::Optional<GS::UniString> applyError;
+        if (err == NoError) {
+            applyError = ApplyCWClassDefinitions (parameters, wanted, wantedMemo, changes);
+        }
+        if (err != NoError || applyError.HasValue ()) {
+            report.Add ("error", CreateErrorResponse (err != NoError ? err : APIERR_BADPARS,
+                applyError.HasValue () ? applyError.Get () : GS::UniString ("The classes of the curtain wall could not be read back.")));
+            warnings.Push ("The classes of the curtain wall could not be compared with the request.");
+            return report;
+        }
+
+        if (retryClassChange && !changes.IsEmpty ()) {
+            const GS::Array<API_CWFrameType> frames = GetCWClassArray (memo.cWallFrameDefaults, element.curtainWall.nFrameDefaults);
+            const GS::Array<API_CWPanelType> panels = GetCWClassArray (memo.cWallPanelDefaults, element.curtainWall.nPanelDefaults);
+            bool lost = false;
+            for (const CWClassChanges::FrameItem& item : changes.frames) {
+                const GS::Optional<UIndex> index = FindCWClassByName (frames, item.name);
+                lost = lost || !index.HasValue () || !GetNotKeptCWFrameFields (frames[index.Get ()], item.request).IsEmpty ();
+            }
+            for (const CWClassChanges::PanelItem& item : changes.panels) {
+                const GS::Optional<UIndex> index = FindCWClassByName (panels, item.name);
+                lost = lost || !index.HasValue () || !GetNotKeptCWPanelFields (panels[index.Get ()], item.request).IsEmpty ();
+            }
+            lost = lost || (changes.hasBoundary && !GetNotKeptCWFrameFields (element.curtainWall.boundaryFrameData, changes.boundary).IsEmpty ());
+            lost = lost || (changes.hasCorner && !GetNotKeptCWFrameFields (element.curtainWall.cornerFrameData, changes.corner).IsEmpty ());
+            if (lost) {
+                API_Element mask = {};
+                ACAPI_ELEMENT_MASK_CLEAR (mask);
+                ACAPI_ELEMENT_MASK_SET (mask, API_CurtainWallType, nFrameDefaults);
+                ACAPI_ELEMENT_MASK_SET (mask, API_CurtainWallType, nPanelDefaults);
+                if (changes.hasBoundary) {
+                    SetFullCWMask (mask.curtainWall.boundaryFrameData);
+                }
+                if (changes.hasCorner) {
+                    SetFullCWMask (mask.curtainWall.cornerFrameData);
+                }
+                const GSErrCode changeErr = ACAPI_Element_Change (&wanted, &mask, &wantedMemo, classMask, true);
+                report.Add ("classChange", GS::ObjectState ("error", static_cast<Int32> (changeErr)));
+                err = read ();
+                if (err != NoError) {
+                    report.Add ("error", CreateErrorResponse (err, "The curtain wall could not be read back after its classes were changed."));
+                    warnings.Push ("The curtain wall could not be read back, its classes are not verified.");
+                    return report;
+                }
+            }
+        }
+    }
+
+    const GS::Array<API_CWFrameType> frameClasses = GetCWClassArray (memo.cWallFrameDefaults, element.curtainWall.nFrameDefaults);
+    const GS::Array<API_CWPanelType> panelClasses = GetCWClassArray (memo.cWallPanelDefaults, element.curtainWall.nPanelDefaults);
+    const UInt32 nFrames = memo.cWallFrames != nullptr ? static_cast<UInt32> (element.curtainWall.nFrames) : 0;
+    const UInt32 nPanels = memo.cWallPanels != nullptr ? static_cast<UInt32> (element.curtainWall.nPanels) : 0;
+
+    bool preferCustomized = false;
+    const auto warnNotKept = [&] (const GS::UniString& what, const GS::Array<GS::UniString>& notKept) {
+        if (!notKept.IsEmpty ()) {
+            warnings.Push (what + ": not kept: " + JoinCWFields (notKept));
+        }
+    };
+
+    // One frame group: a class (classID) or the boundary / corner frames.
+    const auto frameReport = [&] (UInt32 classID, const API_CWFrameType* classData, const CWFrameRequest* request, GS::ObjectState& os) -> GS::Array<GS::UniString> {
+        CWClassOutcome outcome;
+        GS::Array<GS::UniString> structNotKept;
+        const API_CWFrameType* first = nullptr;
+        for (UInt32 i = 0; i < nFrames; ++i) {
+            const API_CWFrameType& frame = memo.cWallFrames[i];
+            if (frame.classID != classID) {
+                continue;
+            }
+            outcome.subelements.Push (frame.head.guid);
+            if (first == nullptr) {
+                first = &frame;
+            }
+            if (request != nullptr) {
+                for (const GS::UniString& field : GetNotKeptCWFrameFields (frame, *request)) {
+                    CWClassOutcome::AddUnique (structNotKept, field);
+                }
+            }
+        }
+        if (first == nullptr && classData != nullptr && request != nullptr) {
+            structNotKept = GetNotKeptCWFrameFields (*classData, *request);
+        }
+        const bool hasGdl = request != nullptr && !request->gdl.IsEmpty ();
+        if (hasGdl) {
+            WriteCWClassGdl (request->gdl, mode, preferCustomized, outcome);
+        } else if (!outcome.subelements.IsEmpty ()) {
+            ReadCWWellKnownGdl (outcome.subelements[0], true, outcome);
+        }
+        const API_CWFrameType* shown = first != nullptr ? first : classData;
+        if (shown != nullptr) {
+            os.Add ("readBack", CreateCWFrameSettingsObjectState (*shown));
+        }
+        return AddCWOutcomeToReport (os, outcome, structNotKept, hasGdl, listSubelements, "frameCount");
+    };
+
+    const auto panelReport = [&] (UInt32 classID, const API_CWPanelType* classData, const CWPanelRequest* request, GS::ObjectState& os) -> GS::Array<GS::UniString> {
+        CWClassOutcome outcome;
+        GS::Array<GS::UniString> structNotKept;
+        const API_CWPanelType* first = nullptr;
+        for (UInt32 i = 0; i < nPanels; ++i) {
+            const API_CWPanelType& panel = memo.cWallPanels[i];
+            if (panel.classID != classID) {
+                continue;
+            }
+            outcome.subelements.Push (panel.head.guid);
+            if (first == nullptr) {
+                first = &panel;
+            }
+            if (request != nullptr) {
+                for (const GS::UniString& field : GetNotKeptCWPanelFields (panel, *request)) {
+                    CWClassOutcome::AddUnique (structNotKept, field);
+                }
+            }
+        }
+        if (first == nullptr && classData != nullptr && request != nullptr) {
+            structNotKept = GetNotKeptCWPanelFields (*classData, *request);
+        }
+        const bool hasGdl = request != nullptr && !request->gdl.IsEmpty ();
+        if (hasGdl) {
+            WriteCWClassGdl (request->gdl, mode, preferCustomized, outcome);
+        } else if (!outcome.subelements.IsEmpty ()) {
+            ReadCWWellKnownGdl (outcome.subelements[0], false, outcome);
+        }
+        const API_CWPanelType* shown = first != nullptr ? first : classData;
+        if (shown != nullptr) {
+            os.Add ("readBack", CreateCWPanelSettingsObjectState (*shown));
+        }
+        return AddCWOutcomeToReport (os, outcome, structNotKept, hasGdl, listSubelements, "panelCount");
+    };
+
+    const auto& frameList = report.AddList<GS::ObjectState> ("frameClasses");
+    GS::Array<UIndex> reportedFrames;
+    for (const CWClassChanges::FrameItem& item : changes.frames) {
+        const GS::Optional<UIndex> index = FindCWClassByName (frameClasses, item.name);
+        if (!index.HasValue ()) {
+            frameList (CreateErrorResponse (APIERR_GENERAL, GS::UniString::Printf ("Archicad did not keep the frame class '%T' in the curtain wall.", item.name.ToPrintf ())));
+            warnings.Push (GS::UniString::Printf ("frame class '%T' was not kept", item.name.ToPrintf ()));
+            continue;
+        }
+        if (reportedFrames.Contains (index.Get ())) {
+            continue;
+        }
+        reportedFrames.Push (index.Get ());
+        GS::ObjectState os;
+        os.Add ("name", item.name);
+        os.Add ("classIndex", APICWFrameClass_FirstCustomClass + static_cast<Int32> (index.Get ()));
+        warnNotKept (GS::UniString::Printf ("frame class '%T'", item.name.ToPrintf ()),
+            frameReport (APICWFrameClass_FirstCustomClass + static_cast<UInt32> (index.Get ()), &frameClasses[index.Get ()], &item.request, os));
+        frameList (os);
+    }
+    if (readBackAll) {
+        for (UIndex i = 0; i < frameClasses.GetSize (); ++i) {
+            if (reportedFrames.Contains (i)) {
+                continue;
+            }
+            GS::ObjectState os;
+            os.Add ("name", GetCWClassName (frameClasses[i].className));
+            os.Add ("classIndex", APICWFrameClass_FirstCustomClass + static_cast<Int32> (i));
+            frameReport (APICWFrameClass_FirstCustomClass + static_cast<UInt32> (i), &frameClasses[i], nullptr, os);
+            frameList (os);
+        }
+    }
+
+    const auto& panelList = report.AddList<GS::ObjectState> ("panelClasses");
+    GS::Array<UIndex> reportedPanels;
+    for (const CWClassChanges::PanelItem& item : changes.panels) {
+        const GS::Optional<UIndex> index = FindCWClassByName (panelClasses, item.name);
+        if (!index.HasValue ()) {
+            panelList (CreateErrorResponse (APIERR_GENERAL, GS::UniString::Printf ("Archicad did not keep the panel class '%T' in the curtain wall.", item.name.ToPrintf ())));
+            warnings.Push (GS::UniString::Printf ("panel class '%T' was not kept", item.name.ToPrintf ()));
+            continue;
+        }
+        if (reportedPanels.Contains (index.Get ())) {
+            continue;
+        }
+        reportedPanels.Push (index.Get ());
+        GS::ObjectState os;
+        os.Add ("name", item.name);
+        os.Add ("classIndex", APICWPanelClass_FirstCustomClass + static_cast<Int32> (index.Get ()));
+        warnNotKept (GS::UniString::Printf ("panel class '%T'", item.name.ToPrintf ()),
+            panelReport (APICWPanelClass_FirstCustomClass + static_cast<UInt32> (index.Get ()), &panelClasses[index.Get ()], &item.request, os));
+        panelList (os);
+    }
+    if (readBackAll) {
+        for (UIndex i = 0; i < panelClasses.GetSize (); ++i) {
+            if (reportedPanels.Contains (i)) {
+                continue;
+            }
+            GS::ObjectState os;
+            os.Add ("name", GetCWClassName (panelClasses[i].className));
+            os.Add ("classIndex", APICWPanelClass_FirstCustomClass + static_cast<Int32> (i));
+            panelReport (APICWPanelClass_FirstCustomClass + static_cast<UInt32> (i), &panelClasses[i], nullptr, os);
+            panelList (os);
+        }
+    }
+
+    if (changes.hasBoundary || readBackAll) {
+        GS::ObjectState os;
+        warnNotKept ("boundaryFrame", frameReport (APICWFrameClass_Boundary, &element.curtainWall.boundaryFrameData, changes.hasBoundary ? &changes.boundary : nullptr, os));
+        report.Add ("boundaryFrame", os);
+    }
+    if (changes.hasCorner || readBackAll) {
+        GS::ObjectState os;
+        warnNotKept ("cornerFrame", frameReport (APICWFrameClass_Corner, &element.curtainWall.cornerFrameData, changes.hasCorner ? &changes.corner : nullptr, os));
+        report.Add ("cornerFrame", os);
+    }
+    return report;
+}
+
+static bool HasCWClassReportRequest (const GS::ObjectState& parameters)
+{
+    bool readBack = false;
+    parameters.Get ("readBack", readBack);
+    return readBack || parameters.Contains ("frameClasses") || parameters.Contains ("panelClasses") ||
+           parameters.Contains ("boundaryFrame") || parameters.Contains ("cornerFrame");
+}
+
+void CreateCurtainWallsCommand::AddCreationDetails (GS::ObjectState& createdElement, const API_Element& element, const GS::ObjectState& parameters) const
+{
+    if (!HasCWClassReportRequest (parameters)) {
+        return;
+    }
+    GS::Array<GS::UniString> warnings;
+    createdElement.Add ("curtainWall", FinishCurtainWallClasses (element.header.guid, parameters, true, warnings));
+    AddWarningsToResult (createdElement, warnings);
+}
+
+// ============================================================================
+// ModifyCurtainWalls - the classes, the boundary and corner frames, the pattern, the cells and
+// the height of existing Curtain Walls (ACAPI_Element_Change with the class and pattern memo
+// masks, as Do_CurtainWall_Edit of the API DevKit), and single frames / panels: another class,
+// or own settings as a customized subelement. NOT verified live.
+// ============================================================================
+
+ModifyCurtainWallsCommand::ModifyCurtainWallsCommand () :
+    CommandBase (CommonSchema::Used)
+{
+}
+
+GS::String ModifyCurtainWallsCommand::GetName () const
+{
+    return "ModifyCurtainWalls";
+}
+
+GS::Optional<GS::UniString> ModifyCurtainWallsCommand::GetInputParametersSchema () const
+{
+    GS::UniString schema = R"({
+    "type": "object",
+    "properties": {
+        "curtainWallsData": {
+            "type": "array",
+            "description": "The Curtain Walls to change.",
+            "items": {
+                "type": "object",
+                "description": "One existing Curtain Wall and what to change of it. Only the given fields are written.",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "height": {
+                        "type": "number",
+                        "description": "New height of the curtain wall.",
+                        "exclusiveMinimum": 0.0
+                    },
+                    "primaryPattern": {
+                        "$ref": "#/CurtainWallPattern",
+                        "description": "New column pattern (the default scheme of the curtain wall)."
+                    },
+                    "secondaryPattern": {
+                        "$ref": "#/CurtainWallPattern",
+                        "description": "New row pattern."
+                    },
+                    "cells": {
+                        "type": "array",
+                        "description": "Assignment of panel and frame classes to the cells of the pattern unit, as in CreateCurtainWalls. A cell not listed keeps its assignment when the pattern is unchanged.",
+                        "items": {
+                            "$ref": "#/CurtainWallPatternCell"
+                        }
+                    },
+                    "panels": {
+                        "type": "array",
+                        "description": "Single panels of this curtain wall to change. With className / classIndex the panel is moved to that class (0 or 'Deleted' removes it); with any setting it becomes a customized panel with these settings.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "$ref": "#/ElementId" },
+                                "classIndex": { "type": "integer", "minimum": 0, "description": "The panel class to move the panel to (1 = the first panel class, 0 = deleted)." },
+                                "className": { "type": "string", "description": "The panel class to move the panel to, by name." },)";
+    schema += CWPanelSettingsProperties;
+    schema += R"(
+                            },
+                            "additionalProperties": false,
+                            "required": ["elementId"]
+                        }
+                    },
+                    "frames": {
+                        "type": "array",
+                        "description": "Single frames of this curtain wall to change. With className / classIndex the frame is moved to that class; with any setting it becomes a customized frame with these settings.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "$ref": "#/ElementId" },
+                                "classIndex": { "type": "integer", "minimum": 0, "description": "The frame class to move the frame to (0 merged, 1 Division, 2 Corner, 3 Boundary, 4 = the first frame class)." },
+                                "className": { "type": "string", "description": "The frame class to move the frame to, by name." },)";
+    schema += CWFrameSettingsProperties;
+    schema += R"(
+                            },
+                            "additionalProperties": false,
+                            "required": ["elementId"]
+                        }
+                    },)";
+    schema += GetCWClassDefinitionSchemaProperties ();
+    schema += R"(
+                },
+                "additionalProperties": false,
+                "required": [
+                    "elementId"
+                ]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "curtainWallsData"
+    ]
+})";
+    return schema;
+}
+
+GS::Optional<GS::UniString> ModifyCurtainWallsCommand::GetRawResponseSchema () const
+{
+    return R"({
+        "type": "object",
+        "properties": {
+            "results": {
+                "type": "array",
+                "description": "One item per input curtain wall, in the same order.",
+                "items": {
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "elementId": { "$ref": "#/ElementId" },
+                                "height": { "type": "number", "description": "The height of the curtain wall as read back (when height was given)." },
+                                "curtainWall": { "$ref": "#/CurtainWallClassReport" },
+                                "panels": {
+                                    "type": "array",
+                                    "description": "One item per input panel: its elementId, classIndex (-1 when customized), customized, className and readBack as read back, notKept and gdlParameters; or an error.",
+                                    "items": { "type": "object" }
+                                },
+                                "frames": {
+                                    "type": "array",
+                                    "description": "One item per input frame, as panels.",
+                                    "items": { "type": "object" }
+                                },
+                                "warnings": {
+                                    "type": "array",
+                                    "description": "What Archicad did not keep of the request. Only present when there is something.",
+                                    "items": { "type": "string" }
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": ["elementId"]
+                        },
+                        { "$ref": "#/ErrorItem" }
+                    ]
+                }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["results"]
+    })";
+}
+
+// Changes one frame or panel of a curtain wall: its class, or its own settings as a customized
+// subelement, and its GDL parameters. Returns the subelement as read back, or an error.
+static GS::ObjectState ModifyCWSubelement (const GS::ObjectState& item, const GS::UniString& path, const API_Guid& cwGuid, bool isFrame,
+                                           const GS::Array<API_CWFrameType>& frameClasses, const GS::Array<API_CWPanelType>& panelClasses,
+                                           GS::Array<GS::UniString>& warnings)
+{
+    const GS::ObjectState* elementId = item.Get ("elementId");
+    if (elementId == nullptr) {
+        return CreateErrorResponse (APIERR_BADPARS, path + ": elementId is missing.");
+    }
+    API_Element subelement = {};
+    subelement.header.guid = GetGuidFromObjectState (*elementId);
+    GSErrCode err = ACAPI_Element_Get (&subelement);
+    const API_ElemTypeID wantedType = isFrame ? API_CurtainWallFrameID : API_CurtainWallPanelID;
+    if (err != NoError || GetElemTypeId (subelement.header) != wantedType) {
+        return CreateErrorResponse (err != NoError ? err : APIERR_BADPARS, path + (isFrame ? ": not a curtain wall frame." : ": not a curtain wall panel."));
+    }
+    if ((isFrame ? subelement.cwFrame.owner : subelement.cwPanel.owner) != cwGuid) {
+        return CreateErrorResponse (APIERR_BADPARS, path + ": the subelement does not belong to this curtain wall.");
+    }
+
+    API_Element mask = {};
+    ACAPI_ELEMENT_MASK_CLEAR (mask);
+    bool change = false;
+
+    // The class to move to.
+    GS::Optional<UInt32> classId;
+    Int32 classIndex = 0;
+    GS::UniString className;
+    if (item.Get ("classIndex", classIndex)) {
+        const bool valid = isFrame
+            ? (classIndex >= 0 && classIndex < static_cast<Int32> (APICWFrameClass_FirstCustomClass + frameClasses.GetSize ()))
+            : (classIndex >= 0 && classIndex <= static_cast<Int32> (panelClasses.GetSize ()));
+        if (!valid) {
+            return CreateErrorResponse (APIERR_BADPARS, path + GS::UniString::Printf (".classIndex %d is not a class of the curtain wall.", classIndex));
+        }
+        classId = static_cast<UInt32> (classIndex);
+    } else if (item.Get ("className", className)) {
+        if (isFrame) {
+            const GS::Optional<UIndex> index = FindCWClassByName (frameClasses, className);
+            if (index.HasValue ()) {
+                classId = APICWFrameClass_FirstCustomClass + static_cast<UInt32> (index.Get ());
+            } else if (className == "Merged") {
+                classId = static_cast<UInt32> (APICWFrameClass_Merged);
+            } else if (className == "Division") {
+                classId = static_cast<UInt32> (APICWFrameClass_Division);
+            } else if (className == "Corner") {
+                classId = static_cast<UInt32> (APICWFrameClass_Corner);
+            } else if (className == "Boundary") {
+                classId = static_cast<UInt32> (APICWFrameClass_Boundary);
+            }
+        } else {
+            const GS::Optional<UIndex> index = FindCWClassByName (panelClasses, className);
+            if (index.HasValue ()) {
+                classId = APICWPanelClass_FirstCustomClass + static_cast<UInt32> (index.Get ());
+            } else if (className == "Deleted") {
+                classId = static_cast<UInt32> (APICWPanelClass_Deleted);
+            }
+        }
+        if (!classId.HasValue ()) {
+            return CreateErrorResponse (APIERR_BADNAME, path + GS::UniString::Printf (".className: the curtain wall has no class named '%T'.", className.ToPrintf ()));
+        }
+    }
+    if (classId.HasValue ()) {
+        if (isFrame) {
+            subelement.cwFrame.classID = classId.Get ();
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, classID);
+        } else {
+            subelement.cwPanel.classID = classId.Get ();
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, classID);
+        }
+        change = true;
+    }
+
+    // Own settings: a customized subelement (Do_CurtainWall_Edit of the API DevKit).
+    CWFrameRequest frameRequest;
+    CWPanelRequest panelRequest;
+    bool ownSettings = false;
+    if (isFrame) {
+        API_CWFrameType frame = subelement.cwFrame;
+        const GS::Optional<GS::UniString> error = ApplyCWFrameSettings (item, path, frame, frameRequest);
+        if (error.HasValue ()) {
+            return CreateErrorResponse (APIERR_BADPARS, error.Get ());
+        }
+        const CWFrameRequest& r = frameRequest;
+        ownSettings = r.width.HasValue () || r.depth.HasValue () || r.offset.HasValue () || r.holeDepth.HasValue () || r.holeWidth.HasValue () ||
+                      r.libInd.HasValue () || r.invisible.HasValue () || r.buildingMaterial.HasValue () || r.surface.HasValue ();
+        if (ownSettings) {
+            frame.classID = APICWFrameClass_Customized;
+            subelement.cwFrame = frame;
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, classID);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, a1);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, a2);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, b1);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, b2);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, d);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, w);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, objectType);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, hasSymbol);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, libInd);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, symbolID);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, buildingMaterial);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, material);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWFrameType, useOwnMaterial);
+            change = true;
+        }
+    } else {
+        API_CWPanelType panel = subelement.cwPanel;
+        const GS::Optional<GS::UniString> error = ApplyCWPanelSettings (item, path, panel, panelRequest);
+        if (error.HasValue ()) {
+            return CreateErrorResponse (APIERR_BADPARS, error.Get ());
+        }
+        const CWPanelRequest& r = panelRequest;
+        ownSettings = r.thickness.HasValue () || r.libInd.HasValue () || r.generic.HasValue () || r.buildingMaterial.HasValue () ||
+                      r.outerSurface.HasValue () || r.innerSurface.HasValue () || r.edgeSurface.HasValue ();
+        if (ownSettings) {
+            panel.classID = APICWPanelClass_Customized;
+            subelement.cwPanel = panel;
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, classID);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, thickness);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, objectType);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, hasSymbol);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, libInd);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, symbolID);
+            ACAPI_ELEMENT_MASK_SET (mask, API_CWPanelType, buildingMaterial);
+            memset (&mask.cwPanel.outerSurfaceMaterial, 0xFF, sizeof (API_OverriddenAttribute));
+            memset (&mask.cwPanel.innerSurfaceMaterial, 0xFF, sizeof (API_OverriddenAttribute));
+            memset (&mask.cwPanel.cutSurfaceMaterial, 0xFF, sizeof (API_OverriddenAttribute));
+            change = true;
+        }
+    }
+    if (classId.HasValue () && ownSettings) {
+        return CreateErrorResponse (APIERR_BADPARS, path + ": give either a class (className / classIndex) or own settings - a frame or panel with own settings is a customized one, not a member of a class. GDL parameters (gdlParameters, profile) may go with a class.");
+    }
+
+    if (change) {
+        err = ACAPI_Element_Change (&subelement, &mask, nullptr, 0, true);
+        if (err != NoError) {
+            return CreateErrorResponse (err, path + ": Archicad refused to change the subelement (ACAPI_Element_Change).");
+        }
+    }
+
+    // Its GDL parameters. A customized subelement keeps them as it is; a member of a class
+    // follows subelementWrite of the item.
+    CWClassOutcome outcome;
+    const GS::Array<CWGdlValue>& gdl = isFrame ? frameRequest.gdl : panelRequest.gdl;
+    if (!gdl.IsEmpty ()) {
+        bool preferCustomized = false;
+        CWSubelementWrite mode = CWSubelementWrite::Auto;
+        ParseCWSubelementWrite (item, mode);
+        WriteCWSubelementGdl (subelement.header.guid, gdl, ownSettings ? CWSubelementWrite::Parameters : mode, preferCustomized, outcome, true);
+    }
+
+    API_Element check = {};
+    check.header.guid = subelement.header.guid;
+    err = ACAPI_Element_Get (&check);
+    if (err != NoError) {
+        return CreateErrorResponse (err, path + ": the subelement could not be read back.");
+    }
+    GS::ObjectState os = CreateElementIdObjectState (check.header.guid);
+    GS::Array<GS::UniString> structNotKept;
+    if (isFrame) {
+        const bool customized = check.cwFrame.classID == APICWFrameClass_Customized;
+        os.Add ("classIndex", customized ? -1 : static_cast<Int32> (check.cwFrame.classID));
+        os.Add ("customized", customized);
+        os.Add ("className", GetCWClassName (check.cwFrame.className));
+        os.Add ("readBack", CreateCWFrameSettingsObjectState (check.cwFrame));
+        structNotKept = GetNotKeptCWFrameFields (check.cwFrame, frameRequest);
+        if (classId.HasValue () && check.cwFrame.classID != classId.Get () && !customized) {
+            structNotKept.Push ("class");
+        }
+    } else {
+        const bool customized = check.cwPanel.classID == APICWPanelClass_Customized;
+        os.Add ("classIndex", customized ? -1 : static_cast<Int32> (check.cwPanel.classID));
+        os.Add ("customized", customized);
+        os.Add ("className", GetCWClassName (check.cwPanel.className));
+        os.Add ("readBack", CreateCWPanelSettingsObjectState (check.cwPanel));
+        structNotKept = GetNotKeptCWPanelFields (check.cwPanel, panelRequest);
+        if (classId.HasValue () && check.cwPanel.classID != classId.Get () && !customized) {
+            structNotKept.Push ("class");
+        }
+    }
+    GS::Array<GS::UniString> notKept;
+    for (const GS::UniString& field : structNotKept) {
+        if (!outcome.gdlDecided.Contains (field)) {
+            CWClassOutcome::AddUnique (notKept, field);
+        }
+    }
+    for (const GS::UniString& field : outcome.notKept) {
+        CWClassOutcome::AddUnique (notKept, field);
+    }
+    if (!notKept.IsEmpty ()) {
+        const auto& list = os.AddList<GS::UniString> ("notKept");
+        for (const GS::UniString& field : notKept) {
+            list (field);
+        }
+        warnings.Push (path + ": not kept: " + JoinCWFields (notKept));
+    }
+    if (!outcome.gdlRead.IsEmpty ()) {
+        const auto& list = os.AddList<GS::ObjectState> ("gdlParameters");
+        for (const GS::ObjectState& parameter : outcome.gdlRead) {
+            list (parameter);
+        }
+    }
+    return os;
+}
+
+GS::ObjectState ModifyCurtainWallsCommand::Execute (const GS::ObjectState& parameters, GS::ProcessControl& /*processControl*/) const
+{
+    GS::Array<GS::ObjectState> dataArray;
+    parameters.Get ("curtainWallsData", dataArray);
+
+    GS::ObjectState response;
+    const auto& results = response.AddList<GS::ObjectState> ("results");
+
+    ACAPI_CallUndoableCommand ("ModifyCurtainWalls", [&] () -> GSErrCode {
+        for (const GS::ObjectState& data : dataArray) {
+            const GS::ObjectState* elementId = data.Get ("elementId");
+            if (elementId == nullptr) {
+                results (CreateErrorResponse (APIERR_BADPARS, "elementId is missing."));
+                continue;
+            }
+            API_Element element = {};
+            element.header.guid = GetGuidFromObjectState (*elementId);
+            GSErrCode err = ACAPI_Element_Get (&element);
+            if (err != NoError || GetElemTypeId (element.header) != API_CurtainWallID) {
+                results (CreateErrorResponse (err != NoError ? err : APIERR_BADPARS, "The element is not an existing Curtain Wall."));
+                continue;
+            }
+            CWSubelementWrite mode = CWSubelementWrite::Auto;
+            if (!ParseCWSubelementWrite (data, mode)) {
+                results (CreateErrorResponse (APIERR_BADPARS, "subelementWrite must be 'auto', 'parameters', 'customized' or 'none'."));
+                continue;
+            }
+
+            const UInt64 classMask = APIMemoMask_CWallFrameClasses | APIMemoMask_CWallPanelClasses;
+            const UInt64 patternMask = APIMemoMask_CWSegPrimaryPattern | APIMemoMask_CWSegSecPattern | APIMemoMask_CWSegPanelPattern;
+            API_ElementMemo memo = {};
+            const GS::OnExit memoGuard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+            err = ACAPI_Element_GetMemo (element.header.guid, &memo, classMask | patternMask);
+            if (err != NoError) {
+                results (CreateErrorResponse (err, "Failed to read the classes and the pattern of the Curtain Wall."));
+                continue;
+            }
+
+            API_Element mask = {};
+            ACAPI_ELEMENT_MASK_CLEAR (mask);
+            UInt64 memoMask = 0;
+            bool change = false;
+
+            CWClassChanges changes;
+            const GS::Optional<GS::UniString> classError = ApplyCWClassDefinitions (data, element, memo, changes);
+            if (classError.HasValue ()) {
+                results (CreateErrorResponse (APIERR_BADPARS, classError.Get ()));
+                continue;
+            }
+            if (!changes.IsEmpty ()) {
+                ACAPI_ELEMENT_MASK_SET (mask, API_CurtainWallType, nFrameDefaults);
+                ACAPI_ELEMENT_MASK_SET (mask, API_CurtainWallType, nPanelDefaults);
+                if (changes.hasBoundary) {
+                    SetFullCWMask (mask.curtainWall.boundaryFrameData);
+                }
+                if (changes.hasCorner) {
+                    SetFullCWMask (mask.curtainWall.cornerFrameData);
+                }
+                if (changes.hasBoundaryPosition) {
+                    ACAPI_ELEMENT_MASK_SET (mask, API_CurtainWallType, boundaryFramePosition);
+                }
+                memoMask |= classMask;
+                change = true;
+            }
+
+            bool patternChanged = false;
+            GS::Optional<GS::UniString> patternError;
+            const GS::ObjectState* primaryPattern = data.Get ("primaryPattern");
+            if (primaryPattern != nullptr) {
+                patternError = ApplyCurtainWallPattern (*primaryPattern, "primaryPattern", memo.cWSegPrimaryPattern);
+                patternChanged = true;
+            }
+            const GS::ObjectState* secondaryPattern = data.Get ("secondaryPattern");
+            if (secondaryPattern != nullptr && !patternError.HasValue ()) {
+                patternError = ApplyCurtainWallPattern (*secondaryPattern, "secondaryPattern", memo.cWSegSecondaryPattern);
+                patternChanged = true;
+            }
+            GS::Array<GS::ObjectState> cells;
+            data.Get ("cells", cells);
+            if (!patternError.HasValue () && (patternChanged || !cells.IsEmpty ())) {
+                patternError = ApplyCurtainWallPatternCells (cells, element, memo, patternChanged);
+                memoMask |= patternMask;
+                change = true;
+            }
+            if (patternError.HasValue ()) {
+                results (CreateErrorResponse (APIERR_BADPARS, patternError.Get ()));
+                continue;
+            }
+
+            double height = 0.0;
+            const bool hasHeight = data.Get ("height", height);
+            if (hasHeight) {
+                element.curtainWall.height = height;
+                ACAPI_ELEMENT_MASK_SET (mask, API_CurtainWallType, height);
+                change = true;
+            }
+
+            if (change) {
+                err = ACAPI_Element_Change (&element, &mask, &memo, memoMask, true);
+                if (err != NoError) {
+                    results (CreateErrorResponse (err, "Archicad refused to change the Curtain Wall (ACAPI_Element_Change)."));
+                    continue;
+                }
+            }
+
+            GS::ObjectState result = CreateElementIdObjectState (element.header.guid);
+            GS::Array<GS::UniString> warnings;
+            if (HasCWClassReportRequest (data)) {
+                result.Add ("curtainWall", FinishCurtainWallClasses (element.header.guid, data, false, warnings));
+            }
+
+            // Single panels and frames, against the classes the curtain wall has now.
+            GS::Array<GS::ObjectState> panelItems;
+            GS::Array<GS::ObjectState> frameItems;
+            data.Get ("panels", panelItems);
+            data.Get ("frames", frameItems);
+            API_Element check = {};
+            check.header.guid = element.header.guid;
+            ACAPI_Element_Get (&check);
+            if (!panelItems.IsEmpty () || !frameItems.IsEmpty ()) {
+                API_ElementMemo checkMemo = {};
+                const GS::OnExit checkGuard ([&checkMemo] () { ACAPI_DisposeElemMemoHdls (&checkMemo); });
+                ACAPI_Element_GetMemo (element.header.guid, &checkMemo, classMask);
+                const GS::Array<API_CWFrameType> frameClasses = GetCWClassArray (checkMemo.cWallFrameDefaults, check.curtainWall.nFrameDefaults);
+                const GS::Array<API_CWPanelType> panelClasses = GetCWClassArray (checkMemo.cWallPanelDefaults, check.curtainWall.nPanelDefaults);
+                if (!panelItems.IsEmpty ()) {
+                    const auto& list = result.AddList<GS::ObjectState> ("panels");
+                    for (UIndex i = 0; i < panelItems.GetSize (); ++i) {
+                        list (ModifyCWSubelement (panelItems[i], GS::UniString::Printf ("panels[%u]", i), element.header.guid, false, frameClasses, panelClasses, warnings));
+                    }
+                }
+                if (!frameItems.IsEmpty ()) {
+                    const auto& list = result.AddList<GS::ObjectState> ("frames");
+                    for (UIndex i = 0; i < frameItems.GetSize (); ++i) {
+                        list (ModifyCWSubelement (frameItems[i], GS::UniString::Printf ("frames[%u]", i), element.header.guid, true, frameClasses, panelClasses, warnings));
+                    }
+                }
+            }
+
+            if (hasHeight) {
+                result.Add ("height", check.curtainWall.height);
+                if (std::abs (check.curtainWall.height - height) > CurtainWallDefaultsEps) {
+                    warnings.Push ("height was not kept");
+                }
+            }
+            AddWarningsToResult (result, warnings);
+            results (result);
+        }
         return NoError;
     });
 
