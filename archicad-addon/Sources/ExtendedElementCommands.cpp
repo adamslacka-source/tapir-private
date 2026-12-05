@@ -12374,3 +12374,166 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
     }
     return response;
 }
+
+// ============================================================================
+// The line of a railing along one side of a stair (CreateRailings / ModifyRailings followStair).
+// The C API has no railing-to-stair association (API_RailingType and the railing memo have no host
+// member; ACAPI_Element_Create of a Railing takes only the reference line and its z values), so the
+// railing is placed on the line the stair boundary gives, with a z per node.
+// ============================================================================
+
+static double DistancePointToPolyline2D (const API_Coord& p, const GS::Array<API_Coord3D>& line)
+{
+    double best = 1e30;
+    for (UIndex i = 0; i + 1 < line.GetSize (); ++i) {
+        const double ax = line[i].x, ay = line[i].y, bx = line[i + 1].x, by = line[i + 1].y;
+        const double vx = bx - ax, vy = by - ay;
+        const double len2 = vx * vx + vy * vy;
+        double t = len2 > 0.0 ? ((p.x - ax) * vx + (p.y - ay) * vy) / len2 : 0.0;
+        t = std::max (0.0, std::min (1.0, t));
+        best = std::min (best, std::hypot (p.x - (ax + t * vx), p.y - (ay + t * vy)));
+    }
+    return best;
+}
+
+// The boundary of one side as (x, y, z absolute) per vertex, in memo order.
+static GS::Optional<GS::UniString> ReadStairBoundary3D (const API_Element& stair, const API_StairBoundaryData& b, GS::Array<API_Coord3D>& out, bool& hasZ)
+{
+    hasZ = false;
+    if (b.coords == nullptr || b.polygon.nCoords < 2) {
+        return GS::UniString ("the stair boundary has no coordinates");
+    }
+    const Int32 nCoords = b.polygon.nCoords;
+    const GSSize handleCount = BMGetHandleSize (reinterpret_cast<GSConstHandle> (b.coords)) / static_cast<GSSize> (sizeof (API_Coord));
+    const GSSize nv = StairPtrCount (b.vertexData);
+    // Like the baseline (ADR-002 kap. 8): 1-based with an unused entry 0 when the array is one longer.
+    const Int32 vOffset = nv >= nCoords + 1 ? 0 : (nv == nCoords ? -1 : -2);
+    hasZ = vOffset > -2;
+    const double baseZ = StairAbsoluteBaseZ (stair);
+    for (Int32 k = 1; k <= nCoords && k < handleCount; ++k) {
+        const API_Coord g = StairLocalToGlobal (stair.stair.basePlane, (*b.coords)[k]);
+        double z = baseZ;
+        if (hasZ) {
+            const Int32 index = k + vOffset;
+            if (index >= 0 && index < nv) z = baseZ + b.vertexData[index].zValue;
+        }
+        out.Push (API_Coord3D { g.x, g.y, z });
+    }
+    return {};
+}
+
+GS::Optional<GS::UniString> ComputeStairSideRailingLine (const API_Guid& stairGuid, bool rightSide, double inset,
+                                                        GS::Array<API_Coord3D>& points, GS::ObjectState& diagnostics)
+{
+    API_Element stair = {};
+    stair.header.guid = stairGuid;
+    if (ACAPI_Element_Get (&stair) != NoError || GetElemTypeId (stair.header) != API_StairID) {
+        return GS::UniString ("followStair.stairId is not a Stair");
+    }
+    API_ElementMemo memo = {};
+    const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    if (ACAPI_Element_GetMemo (stairGuid, &memo, APIMemoMask_All) != NoError) {
+        return GS::UniString ("reading the stair memo failed");
+    }
+    GS::Array<API_Coord3D> raw, other;
+    bool hasZ = false, otherHasZ = false;
+    if (auto err = ReadStairBoundary3D (stair, memo.stairBoundary[rightSide ? 1 : 0], raw, hasZ); err.HasValue ()) {
+        return err;
+    }
+    ReadStairBoundary3D (stair, memo.stairBoundary[rightSide ? 0 : 1], other, otherHasZ);
+    diagnostics.Add ("boundaryVertexCount", static_cast<Int32> (raw.GetSize ()));
+    diagnostics.Add ("boundaryHasZ", hasZ);
+    diagnostics.Add ("stairBaseZ", StairAbsoluteBaseZ (stair));
+    diagnostics.Add ("stairTotalHeight", stair.stair.totalHeight);
+
+    // Each 2D position once, with its highest z (a riser gives two vertices at one position).
+    constexpr double SameXY = 0.002;
+    GS::Array<API_Coord3D> merged;
+    for (const API_Coord3D& p : raw) {
+        bool found = false;
+        for (API_Coord3D& q : merged) {
+            if (std::hypot (p.x - q.x, p.y - q.y) <= SameXY) {
+                q.z = std::max (q.z, p.z);
+                found = true;
+                break;
+            }
+        }
+        if (!found) merged.Push (p);
+    }
+    double zMin = 1e30, zMax = -1e30;
+    for (const API_Coord3D& p : merged) { zMin = std::min (zMin, p.z); zMax = std::max (zMax, p.z); }
+    diagnostics.Add ("distinctPositions", static_cast<Int32> (merged.GetSize ()));
+    diagnostics.Add ("zMin", zMin);
+    diagnostics.Add ("zMax", zMax);
+    if (merged.GetSize () < 2) {
+        return GS::UniString ("the stair boundary has fewer than 2 distinct positions");
+    }
+    if (!hasZ || (zMax - zMin < 0.001 && stair.stair.totalHeight > 0.05)) {
+        return GS::UniString ("the stair boundary carries no heights (stairBoundary vertexData zValue missing or constant) - give coordinates with nodeZCoordinates instead");
+    }
+
+    // Straight 3D runs (a flight of equal steps, a landing) become one segment.
+    constexpr double Straight = 0.003;
+    bool removed = true;
+    while (removed && merged.GetSize () > 2) {
+        removed = false;
+        for (UIndex i = 1; i + 1 < merged.GetSize (); ++i) {
+            const API_Coord3D& a = merged[i - 1];
+            const API_Coord3D& b = merged[i];
+            const API_Coord3D& c = merged[i + 1];
+            const double vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+            const double len2 = vx * vx + vy * vy + vz * vz;
+            double t = len2 > 0.0 ? ((b.x - a.x) * vx + (b.y - a.y) * vy + (b.z - a.z) * vz) / len2 : 0.0;
+            if (t <= 0.0 || t >= 1.0) continue;
+            const double ex = a.x + t * vx - b.x, ey = a.y + t * vy - b.y, ez = a.z + t * vz - b.z;
+            if (std::sqrt (ex * ex + ey * ey + ez * ez) <= Straight) {
+                merged.Delete (i);
+                removed = true;
+                break;
+            }
+        }
+    }
+
+    // Inset towards the inside of the stair: the side of the first segment nearer the other boundary.
+    const UIndex n = merged.GetSize ();
+    GS::Array<API_Coord> normals;
+    for (UIndex i = 0; i + 1 < n; ++i) {
+        const double vx = merged[i + 1].x - merged[i].x, vy = merged[i + 1].y - merged[i].y;
+        const double len = std::hypot (vx, vy);
+        normals.Push (len > 1e-9 ? API_Coord { -vy / len, vx / len } : API_Coord { 0.0, 0.0 });
+    }
+    double sign = rightSide ? 1.0 : -1.0;    // fallback when the other boundary is missing (NOT verified)
+    if (other.GetSize () >= 2 && !normals.IsEmpty ()) {
+        const API_Coord mid { (merged[0].x + merged[1].x) / 2.0, (merged[0].y + merged[1].y) / 2.0 };
+        const API_Coord plus { mid.x + normals[0].x * 0.05, mid.y + normals[0].y * 0.05 };
+        const API_Coord minus { mid.x - normals[0].x * 0.05, mid.y - normals[0].y * 0.05 };
+        sign = DistancePointToPolyline2D (plus, other) < DistancePointToPolyline2D (minus, other) ? 1.0 : -1.0;
+        diagnostics.Add ("insetSideFrom", GS::UniString ("otherBoundary"));
+    } else {
+        diagnostics.Add ("insetSideFrom", GS::UniString ("sideName (other boundary missing)"));
+    }
+    points.Clear ();
+    for (UIndex i = 0; i < n; ++i) {
+        API_Coord offset { 0.0, 0.0 };
+        if (std::fabs (inset) > 0.0) {
+            if (i == 0) {
+                offset = normals[0];
+            } else if (i == n - 1) {
+                offset = normals[n - 2];
+            } else {
+                const API_Coord& n1 = normals[i - 1];
+                const API_Coord& n2 = normals[i];
+                API_Coord m { n1.x + n2.x, n1.y + n2.y };
+                const double ml = std::hypot (m.x, m.y);
+                const double cosHalf = ml > 1e-9 ? (m.x * n1.x + m.y * n1.y) / ml : 0.0;
+                if (ml > 1e-9 && cosHalf > 0.2) {
+                    offset = API_Coord { m.x / ml / cosHalf, m.y / ml / cosHalf };
+                } else {
+                    offset = n1;
+                }
+            }
+        }
+        points.Push (API_Coord3D { merged[i].x + sign * inset * offset.x, merged[i].y + sign * inset * offset.y, merged[i].z });
+    }
+    return {};
+}

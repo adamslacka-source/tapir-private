@@ -16,6 +16,16 @@ void BuildMeshSublinesMemoFromGeometry (
     API_ElementMemo& memo,
     const GS::Array<GS::ObjectState>& sublines);
 
+// The line a railing on one side of a stair follows (CreateRailings / ModifyRailings followStair):
+// the stair boundary of that side (API_ElementMemo::stairBoundary, 0 = left, 1 = right) in project
+// coordinates, each 2D position once with the highest z of its boundary vertices (the nosing / the
+// top of the tread or landing there; zValue taken relative to the absolute stair base - NOT
+// verified live), straight runs merged into one segment, moved `inset` meters towards the inside of
+// the stair. `points` are absolute (x, y, z). `diagnostics` tells what was read. Error text when
+// the stair has no usable boundary (e.g. all zValue equal on a stair with height).
+GS::Optional<GS::UniString> ComputeStairSideRailingLine (const API_Guid& stairGuid, bool rightSide, double inset,
+                                                        GS::Array<API_Coord3D>& points, GS::ObjectState& diagnostics);
+
 // Shared by CreateMeshes and ModifyMeshes: the layer, story visibility, cover fill, surface and pen
 // settings of the Mesh. Writes the mask bits; returns an error text on an invalid value.
 GS::Optional<GS::UniString> ApplyMeshSettings (

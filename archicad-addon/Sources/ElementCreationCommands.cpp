@@ -7280,14 +7280,440 @@ GS::ObjectState ModifyRailingDetailsCommand::Execute (const GS::ObjectState& par
     return response;
 }
 
+// ============================================================================
+// Railing reference line with a height per node (sloped railings) - CreateRailings,
+// ModifyRailings, GetRailingDetails (docs/private/railing-field-map.md).
+//
+// What the C API gives (AC29 APIdefs_Elements.h): the reference line of a Railing is the memo
+// polyline (coords / parcs) with a z value per vertex (memo.polyZCoords, filled with zeros by the
+// Do_CreateRailing example), the railing base is header.floorInd + API_RailingType::bottomOffset,
+// and every node (API_RailingNodeType, one per vertex) has an 'elevation' ("Vertical offset";
+// Do_Railing_Elevate_Node changes it with ACAPI_Element_Change on the node). A segment between
+// two vertices at different heights is a sloped segment - posts stay vertical, the rails, the top
+// rail, the handrails and the infill follow the slope. There is NO member that binds a railing to
+// a stair (no host / reference element in API_RailingType, its memo or its segments), so a
+// railing "on a stair" is a railing whose nodes are placed at the stair's heights (followStair).
+//
+// Height model used here (NOT verified live, reported as zModel): absolute z of vertex i =
+// story level + bottomOffset + polyZCoords[i] (+ node elevation[i] when the elevations do not
+// simply mirror polyZCoords). Writes keep bottomOffset = 0, so the two readings of polyZCoords
+// (relative to the story or to the railing base) give the same result.
+// ============================================================================
+
+namespace {
+
+struct RailingLineRequest {
+    GS::Array<API_Coord>    coords;
+    GS::Array<double>       nodeZ;          // absolute, one per coord; empty = flat
+    bool                    fromStair = false;
+    GS::ObjectState         stairDiagnostics;
+};
+
+struct RailingLineState {
+    short                   floorInd = 0;
+    double                  storyLevel = 0.0;
+    double                  bottomOffset = 0.0;
+    GS::Array<API_Coord>    coords;
+    GS::Array<double>       polyZ;          // raw memo.polyZCoords, 0-based per vertex
+    GS::Array<double>       nodeElevation;  // memo.railingNodes[i].elevation
+    GS::Array<API_Guid>     nodeGuids;
+    GS::Array<double>       nodeZ;          // absolute, by the height model
+    bool                    elevationsMirrorPolyZ = false;
+};
+
+double RailingStoryLevel (short floorInd, const Stories& stories)
+{
+    return GetZPos (floorInd, 0.0, stories);
+}
+
+GS::Optional<GS::UniString> ParseRailingLine (const GS::ObjectState& item, RailingLineRequest& line, bool& given)
+{
+    given = false;
+    GS::Array<GS::ObjectState> coordinates;
+    const bool hasCoordinates = item.Get ("coordinates", coordinates);
+    const GS::ObjectState* follow = item.Get ("followStair");
+    if (hasCoordinates && follow != nullptr) {
+        return GS::UniString ("Give either coordinates or followStair, not both.");
+    }
+    GS::Array<double> nodeZ;
+    const bool hasNodeZ = item.Get ("nodeZCoordinates", nodeZ);
+    if (follow != nullptr) {
+        if (hasNodeZ) {
+            return GS::UniString ("followStair computes the node heights; nodeZCoordinates cannot be given with it.");
+        }
+        const GS::ObjectState* stairId = follow->Get ("stairId");
+        if (stairId == nullptr) {
+            return GS::UniString ("followStair.stairId is missing.");
+        }
+        GS::UniString side ("Right");
+        follow->Get ("side", side);
+        if (side != "Left" && side != "Right") {
+            return GS::UniString ("followStair.side must be Left or Right.");
+        }
+        double inset = 0.0;
+        follow->Get ("inset", inset);
+        if (!std::isfinite (inset) || std::fabs (inset) > 5.0) {
+            return GS::UniString ("followStair.inset must be a number in -5..5 m.");
+        }
+        GS::Array<API_Coord3D> points;
+        GS::ObjectState diagnostics;
+        if (auto err = ComputeStairSideRailingLine (GetGuidFromObjectState (*stairId), side == "Right", inset, points, diagnostics); err.HasValue ()) {
+            return "followStair: " + err.Get ();
+        }
+        for (const API_Coord3D& p : points) {
+            line.coords.Push (API_Coord { p.x, p.y });
+            line.nodeZ.Push (p.z);
+        }
+        line.fromStair = true;
+        line.stairDiagnostics = diagnostics;
+        given = true;
+    } else if (hasCoordinates) {
+        for (const GS::ObjectState& c : coordinates) {
+            line.coords.Push (Get2DCoordinateFromObjectState (c));
+        }
+        if (hasNodeZ) {
+            if (nodeZ.GetSize () != coordinates.GetSize ()) {
+                return GS::UniString::Printf ("nodeZCoordinates has %u values for %u coordinates.", nodeZ.GetSize (), coordinates.GetSize ());
+            }
+            line.nodeZ = nodeZ;
+        }
+        given = true;
+    } else if (hasNodeZ) {
+        line.nodeZ = nodeZ;     // heights of the current reference line (ModifyRailings)
+        given = true;
+    }
+    if (line.coords.GetSize () == 1 || (line.coords.IsEmpty () && given && line.nodeZ.IsEmpty ())) {
+        return GS::UniString ("The reference line needs at least 2 points.");
+    }
+    for (UIndex i = 0; i < line.coords.GetSize (); ++i) {
+        if (!std::isfinite (line.coords[i].x) || !std::isfinite (line.coords[i].y)) {
+            return GS::UniString::Printf ("coordinates[%u] is not finite.", i);
+        }
+        if (i > 0 && IsSame2DCoordinate (line.coords[i - 1], line.coords[i])) {
+            return GS::UniString::Printf ("Zero-length segment: coordinates[%u] and coordinates[%u] are identical.", i - 1, i);
+        }
+    }
+    for (UIndex i = 0; i < line.nodeZ.GetSize (); ++i) {
+        if (!std::isfinite (line.nodeZ[i])) {
+            return GS::UniString::Printf ("nodeZCoordinates[%u] is not finite.", i);
+        }
+    }
+    return {};
+}
+
+double MinOf (const GS::Array<double>& values)
+{
+    double m = 1e30;
+    for (double v : values) m = std::min (m, v);
+    return m;
+}
+
+// Writes the reference line into a create memo: coords (1-based), no arcs, z per vertex relative
+// to `level` (the story level; bottomOffset is 0 when heights are given).
+void FillRailingLineMemo (API_ElementMemo& memo, const GS::Array<API_Coord>& coords, const GS::Array<double>& nodeZ, double level)
+{
+    if (memo.coords != nullptr) BMKillHandle (reinterpret_cast<GSHandle*> (&memo.coords));
+    if (memo.parcs != nullptr) BMKillHandle (reinterpret_cast<GSHandle*> (&memo.parcs));
+    if (memo.polyZCoords != nullptr) BMKillHandle (reinterpret_cast<GSHandle*> (&memo.polyZCoords));
+    const UInt32 n = coords.GetSize ();
+    memo.coords = reinterpret_cast<API_Coord**> (BMAllocateHandle ((n + 1) * sizeof (API_Coord), ALLOCATE_CLEAR, 0));
+    memo.polyZCoords = reinterpret_cast<double**> (BMAllocateHandle ((n + 1) * sizeof (double), ALLOCATE_CLEAR, 0));
+    if (memo.coords == nullptr || memo.polyZCoords == nullptr) return;
+    for (UInt32 i = 0; i < n; ++i) {
+        (*memo.coords)[i + 1] = coords[i];
+        (*memo.polyZCoords)[i + 1] = nodeZ.IsEmpty () ? 0.0 : nodeZ[i] - level;
+    }
+}
+
+GSErrCode ReadRailingLineState (const API_Guid& guid, const Stories& stories, RailingLineState& s)
+{
+    API_Element railing = {};
+    railing.header.guid = guid;
+    GSErrCode err = ACAPI_Element_Get (&railing);
+    if (err != NoError) return err;
+    s = RailingLineState ();
+    s.floorInd = railing.header.floorInd;
+    s.storyLevel = RailingStoryLevel (railing.header.floorInd, stories);
+    s.bottomOffset = railing.railing.bottomOffset;
+    API_ElementMemo memo = {};
+    const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    err = ACAPI_Element_GetMemo (guid, &memo, APIMemoMask_Polygon | APIMemoMask_MeshPolyZ | APIMemoMask_RailingNode);
+    if (err == NoError && memo.polyZCoords == nullptr) {
+        ACAPI_DisposeElemMemoHdls (&memo);
+        memo = {};
+        err = ACAPI_Element_GetMemo (guid, &memo, APIMemoMask_All);
+    }
+    if (err != NoError) return err;
+    const UInt32 nVertices = railing.railing.nVertices;
+    const GSSize nCoordsHandle = memo.coords == nullptr ? 0 : BMGetHandleSize (reinterpret_cast<GSConstHandle> (memo.coords)) / static_cast<GSSize> (sizeof (API_Coord));
+    const GSSize nZHandle = memo.polyZCoords == nullptr ? 0 : BMGetHandleSize (reinterpret_cast<GSConstHandle> (memo.polyZCoords)) / static_cast<GSSize> (sizeof (double));
+    for (UInt32 k = 1; k <= nVertices && static_cast<GSSize> (k) < nCoordsHandle; ++k) {
+        s.coords.Push ((*memo.coords)[k]);
+        s.polyZ.Push (static_cast<GSSize> (k) < nZHandle ? (*memo.polyZCoords)[k] : 0.0);
+    }
+    const UInt32 nNodes = GetRailingSubelementCount (memo.railingNodes);
+    for (UInt32 i = 0; i < nNodes; ++i) {
+        s.nodeElevation.Push (memo.railingNodes[i].elevation);
+        s.nodeGuids.Push (memo.railingNodes[i].head.guid);
+    }
+    bool anyPolyZ = false;
+    bool mirror = s.nodeElevation.GetSize () == s.polyZ.GetSize ();
+    for (UIndex i = 0; i < s.polyZ.GetSize (); ++i) {
+        anyPolyZ = anyPolyZ || std::fabs (s.polyZ[i]) > 1e-9;
+        if (mirror) mirror = std::fabs (s.nodeElevation[i] - s.polyZ[i]) <= 1e-9;
+    }
+    s.elevationsMirrorPolyZ = mirror && anyPolyZ;
+    for (UIndex i = 0; i < s.polyZ.GetSize (); ++i) {
+        const double elevation = (!s.elevationsMirrorPolyZ && i < s.nodeElevation.GetSize ()) ? s.nodeElevation[i] : 0.0;
+        s.nodeZ.Push (s.storyLevel + s.bottomOffset + s.polyZ[i] + elevation);
+    }
+    return NoError;
+}
+
+GS::ObjectState RailingNodeZObjectState (const RailingLineState& s)
+{
+    GS::ObjectState os;
+    const auto& z = os.AddList<double> ("nodeZCoordinates");
+    for (double v : s.nodeZ) z (v);
+    const auto& raw = os.AddList<double> ("polyZCoordinates");
+    for (double v : s.polyZ) raw (v);
+    const auto& elevations = os.AddList<double> ("nodeElevations");
+    for (double v : s.nodeElevation) elevations (v);
+    os.Add ("storyLevel", s.storyLevel);
+    os.Add ("bottomOffset", s.bottomOffset);
+    os.Add ("zModel", GS::UniString (s.elevationsMirrorPolyZ ? "level+bottomOffset+polyZ (node elevations mirror polyZ)" : "level+bottomOffset+polyZ+nodeElevation"));
+    return os;
+}
+
+// Brings the node heights of a placed railing to `nodeZ` (absolute): when the reference line z
+// values were not kept, the node elevations are changed by the difference (Do_Railing_Elevate_Node;
+// node i = vertex i - NOT verified live). Returns the largest remaining difference (m) and the
+// errors. Inside an undoable command.
+double FitRailingNodeHeights (const API_Guid& railingGuid, const GS::Array<double>& nodeZ, const Stories& stories, GS::Array<GS::UniString>& errors, GS::UniString& method)
+{
+    RailingLineState s;
+    if (ReadRailingLineState (railingGuid, stories, s) != NoError || s.nodeZ.GetSize () != nodeZ.GetSize ()) {
+        errors.Push (GS::UniString::Printf ("node heights: the railing reads back %u vertices for %u heights", s.nodeZ.GetSize (), nodeZ.GetSize ()));
+        return 1e9;
+    }
+    double worst = 0.0;
+    for (UIndex i = 0; i < nodeZ.GetSize (); ++i) worst = std::max (worst, std::fabs (s.nodeZ[i] - nodeZ[i]));
+    if (worst <= 0.001) {
+        method = "polyZCoords";
+        return worst;
+    }
+    if (s.nodeGuids.GetSize () != nodeZ.GetSize ()) {
+        errors.Push (GS::UniString::Printf ("node heights: %u nodes for %u vertices, the node elevations cannot be matched", s.nodeGuids.GetSize (), nodeZ.GetSize ()));
+        return worst;
+    }
+    for (UIndex i = 0; i < nodeZ.GetSize (); ++i) {
+        const double delta = nodeZ[i] - s.nodeZ[i];
+        if (std::fabs (delta) <= 0.0005) continue;
+        API_Element node = {};
+        node.header.guid = s.nodeGuids[i];
+        GSErrCode err = ACAPI_Element_Get (&node);
+        if (err == NoError) {
+            API_Element mask = {};
+            ACAPI_ELEMENT_MASK_CLEAR (mask);
+            ACAPI_ELEMENT_MASK_SET (mask, API_RailingNodeType, elevation);
+            node.railingNode.elevation += delta;
+            err = ACAPI_Element_Change (&node, &mask, nullptr, 0, true);
+        }
+        if (err != NoError) {
+            errors.Push (GS::UniString::Printf ("node %u: changing the elevation failed (%d)", i, static_cast<int> (err)));
+        }
+    }
+    method = "nodeElevation";
+    if (ReadRailingLineState (railingGuid, stories, s) != NoError || s.nodeZ.GetSize () != nodeZ.GetSize ()) {
+        errors.Push ("node heights: reading the railing back failed");
+        return 1e9;
+    }
+    worst = 0.0;
+    for (UIndex i = 0; i < nodeZ.GetSize (); ++i) worst = std::max (worst, std::fabs (s.nodeZ[i] - nodeZ[i]));
+    return worst;
+}
+
+// Sets the home story and base offset of a placed railing (ACAPI_Element_Create puts a railing on
+// the active story with the default base offset - confirmed live in AC29, see ChangeAfterCreation).
+GSErrCode SetRailingBase (API_Guid& railingGuid, short floorInd, double bottomOffset)
+{
+    API_Element changed = {};
+    changed.header.guid = railingGuid;
+    GSErrCode err = ACAPI_Element_Get (&changed);
+    if (err != NoError) return err;
+    if (changed.header.floorInd == floorInd && std::fabs (changed.railing.bottomOffset - bottomOffset) <= 1e-9) return NoError;
+    API_Element mask = {};
+    ACAPI_ELEMENT_MASK_CLEAR (mask);
+    changed.header.floorInd = floorInd;
+    changed.railing.bottomOffset = bottomOffset;
+    ACAPI_ELEMENT_MASK_SET (mask, API_Elem_Head, floorInd);
+    ACAPI_ELEMENT_MASK_SET (mask, API_RailingType, bottomOffset);
+    err = ACAPI_Element_Change (&changed, &mask, nullptr, 0, true);
+    if (err == NoError) railingGuid = changed.header.guid;
+    return err;
+}
+
+GS::Optional<GS::UniString> ParseLayerIndex (const GS::ObjectState& item, GS::Optional<API_AttributeIndex>& layer)
+{
+    Int32 layerIndex = 0;
+    if (!item.Get ("layerIndex", layerIndex)) return {};
+    API_Attribute attr = {};
+    attr.header.typeID = API_LayerID;
+    attr.header.index = ACAPI_CreateAttributeIndex (layerIndex);
+    if (ACAPI_Attribute_Get (&attr) != NoError) {
+        return GS::UniString::Printf ("layerIndex %d is not an existing layer.", layerIndex);
+    }
+    layer = attr.header.index;
+    return {};
+}
+
+const char* RailingRefLineLocationName (API_RailingRefLineLocationID location)
+{
+    switch (location) {
+        case APIRLL_Left:   return "Left";
+        case APIRLL_Center: return "Center";
+        case APIRLL_Right:  return "Right";
+        default:            return "Unknown";
+    }
+}
+
+GS::ObjectState RailingSegmentObjectState (const API_RailingSegmentType& s)
+{
+    GS::ObjectState os;
+    os.Add ("visible", s.visible);
+    os.Add ("refLineLocation", GS::UniString (RailingRefLineLocationName (s.refLineLocation)));
+    os.Add ("height", s.height);
+    os.Add ("yOffset", s.yOffset);
+    os.Add ("zOffset", s.zOffset);
+    os.Add ("slantAngle", s.slantAngle);
+    os.Add ("skewAngle", s.skewAngle);
+    os.Add ("relativeSkewingAngle", s.relativeSkewingAngle);
+    GS::ObjectState pattern;
+    pattern.Add ("distribution", GS::UniString (GetRailingDistributionName (s.defPattern.distribution.type)));
+    pattern.Add ("length", s.defPattern.distribution.length);
+    pattern.Add ("patternAmount", static_cast<Int32> (s.defPattern.distribution.patternAmount));
+    pattern.Add ("panelVisible", s.defPattern.defPanel.visible);
+    os.Add ("pattern", pattern);
+    os.Add ("handrailVisible", s.defDefaultHandrail.visible);
+    os.Add ("handrailHeight", s.defDefaultHandrail.height);
+    os.Add ("toprailVisible", s.defToprail.visible);
+    return os;
+}
+
+GS::ObjectState RailingNodeObjectState (const API_RailingNodeType& n)
+{
+    GS::ObjectState os;
+    os.Add ("visible", n.visible);
+    os.Add ("unifyPatterns", n.unifyPatterns);
+    os.Add ("isStatic", n.isStatic);
+    os.Add ("visiblePostNum", static_cast<Int32> (n.visiblePostNum));
+    os.Add ("elevation", n.elevation);
+    os.Add ("postOffset", n.postOffset);
+    os.Add ("autoConnectionOffset", n.autoConnectionOffset);
+    os.Add ("tiltedPost", n.tiltedPost);
+    os.Add ("connectionOffset", n.connectionOffset);
+    os.Add ("endingOffset", n.endingOffset);
+    return os;
+}
+
+} // namespace
+
+void AddRailingDetails (GS::ObjectState& details, const API_Element& railing, const Stories& stories)
+{
+    const API_RailingType& r = railing.railing;
+    details.Add ("floorIndex", static_cast<Int32> (railing.header.floorInd));
+    details.Add ("storyLevel", RailingStoryLevel (railing.header.floorInd, stories));
+    details.Add ("bottomOffset", r.bottomOffset);
+    details.Add ("zCoordinate", RailingStoryLevel (railing.header.floorInd, stories) + r.bottomOffset);
+    details.Add ("linkToSettings", GS::ObjectState ("homeStoryDifference", static_cast<Int32> (r.linkToSettings.homeStoryDifference), "newCreationMode", r.linkToSettings.newCreationMode));
+    details.Add ("visibility", CreateStoryVisibilityObjectState (r.visibility));
+    details.Add ("isAutoOnStoryVisibility", r.isAutoOnStoryVisibility);
+    details.Add ("referenceLinePen", static_cast<Int32> (r.referenceLinePen));
+    details.Add ("contourPen", static_cast<Int32> (r.contourPen));
+    details.Add ("nVertices", static_cast<Int32> (r.nVertices));
+    details.Add ("nNodes", static_cast<Int32> (r.nNodes));
+    details.Add ("nSegments", static_cast<Int32> (r.nSegments));
+    details.Add ("defSegment", RailingSegmentObjectState (r.defSegment));
+    details.Add ("defNode", RailingNodeObjectState (r.defNode));
+    details.Add ("layerIndex", GetAttributeIndex (railing.header.layer));
+    details.Add ("id", GetElementInfoString (railing.header.guid));
+
+    RailingLineState s;
+    if (ReadRailingLineState (railing.header.guid, stories, s) == NoError) {
+        const auto& coords = details.AddList<GS::ObjectState> ("coordinates");
+        for (const API_Coord& c : s.coords) coords (Create2DCoordinateObjectState (c));
+        details.Add ("heights", RailingNodeZObjectState (s));
+        GS::ObjectState request;
+        const auto& rc = request.AddList<GS::ObjectState> ("coordinates");
+        for (const API_Coord& c : s.coords) rc (Create2DCoordinateObjectState (c));
+        const auto& rz = request.AddList<double> ("nodeZCoordinates");
+        for (double z : s.nodeZ) rz (z);
+        request.Add ("floorIndex", static_cast<Int32> (railing.header.floorInd));
+        request.Add ("height", r.defSegment.height);
+        request.Add ("layerIndex", GetAttributeIndex (railing.header.layer));
+        details.Add ("createRequest", request);
+    }
+    API_ElementMemo memo = {};
+    const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    if (ACAPI_Element_GetMemo (railing.header.guid, &memo, APIMemoMask_RailingNode | APIMemoMask_RailingSegment) == NoError) {
+        const auto& nodes = details.AddList<GS::ObjectState> ("nodes");
+        for (UInt32 i = 0; i < GetRailingSubelementCount (memo.railingNodes); ++i) {
+            GS::ObjectState n = RailingNodeObjectState (memo.railingNodes[i]);
+            n.Add ("elementId", CreateGuidObjectState (memo.railingNodes[i].head.guid));
+            nodes (n);
+        }
+        const auto& segments = details.AddList<GS::ObjectState> ("segments");
+        for (UInt32 i = 0; i < GetRailingSubelementCount (memo.railingSegments); ++i) {
+            GS::ObjectState sg = RailingSegmentObjectState (memo.railingSegments[i]);
+            sg.Add ("elementId", CreateGuidObjectState (memo.railingSegments[i].head.guid));
+            segments (sg);
+        }
+    }
+}
+
+// ---- CreateRailings ------------------------------------------------------------------------
+
 CreateRailingsCommand::CreateRailingsCommand () :
     CreateElementsCommandBase ("CreateRailings", API_RailingID, "railingsData")
 {
 }
 
+static const char* RailingLineSchemaProperties = R"(
+                    "coordinates": {
+                        "type": "array",
+                        "description": "The reference line of the railing on the floor plan, at least 2 points. Every pair of consecutive points becomes one railing segment; every point becomes a railing node. Give it or followStair.",
+                        "items": { "$ref": "#/Coordinate2D" },
+                        "minItems": 2
+                    },
+                    "nodeZCoordinates": {
+                        "type": "array",
+                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex) with base offset 0; the heights are written as the z values of the reference line and, when Archicad does not keep them, as the node elevations. Cannot be combined with zCoordinate.",
+                        "items": { "type": "number" },
+                        "minItems": 2
+                    },
+                    "followStair": {
+                        "type": "object",
+                        "description": "Instead of coordinates: the railing runs along one side of a stair - the stair boundary of that side, at the height of the nosings and landings, moved 'inset' meters inwards; straight runs become one sloped segment, landings horizontal ones. The C API has no railing-to-stair association, so the railing does NOT follow later changes of the stair (run ModifyRailings with followStair again). With height 1.0 the top of the railing is 1.0 m above the nosing line.",
+                        "properties": {
+                            "stairId": { "$ref": "#/ElementId" },
+                            "side": { "type": "string", "enum": ["Left", "Right"], "description": "Side in the walking direction (stair boundary 0 = Left, 1 = Right). Default Right." },
+                            "inset": { "type": "number", "description": "Distance from the stair edge towards the inside of the stair, in meters (default 0)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["stairId"]
+                    },
+                    "layerIndex": {
+                        "type": "integer",
+                        "description": "Optional layer (attribute index)."
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "Optional element ID (the 'id' of GetDetailsOfElements)."
+                    },)";
+
 GS::Optional<GS::UniString> CreateRailingsCommand::GetInputParametersSchema () const
 {
-    return R"({
+    return GS::UniString (R"({
     "type": "object",
     "properties": {
         "railingsData": {
@@ -7299,17 +7725,11 @@ GS::Optional<GS::UniString> CreateRailingsCommand::GetInputParametersSchema () c
                 "properties": {
                     "favoriteName": {
                         "type": "string",
-                        "description": "Optional name of a favorite to base the new element on. Its settings are applied first, then the explicitly given fields override them."
-                    },
-                    "coordinates": {
-                        "type": "array",
-                        "description": "The reference line of the railing on the floor plan, at least 2 points. Every pair of consecutive points becomes one railing segment; every point becomes a railing node.",
-                        "items": { "$ref": "#/Coordinate2D" },
-                        "minItems": 2
-                    },
+                        "description": "Optional name of a favorite to base the new element on (e.g. a custom FS_Railing favorite). Its settings are applied first, then the explicitly given fields override them - the node heights are written after the create."
+                    },)") + RailingLineSchemaProperties + R"(
                     "zCoordinate": {
                         "type": "number",
-                        "description": "Optional absolute elevation of the railing base. The home story is derived from it unless floorIndex is given; the remainder becomes the base offset of the railing from that story. Without it the base offset of the favorite (or of the tool defaults) is kept."
+                        "description": "Optional absolute elevation of the railing base (a flat railing). The home story is derived from it unless floorIndex is given; the remainder becomes the base offset of the railing from that story. Without it the base offset of the favorite (or of the tool defaults) is kept."
                     },
                     "floorIndex": {
                         "type": "integer",
@@ -7317,7 +7737,7 @@ GS::Optional<GS::UniString> CreateRailingsCommand::GetInputParametersSchema () c
                     },
                     "height": {
                         "type": "number",
-                        "description": "Optional height of the railing segments. Without it the height of the favorite (or of the tool defaults) is kept. ModifyRailingDetails changes it, and more, on an existing railing.",
+                        "description": "Optional height of the railing segments above the reference line. Without it the height of the favorite (or of the tool defaults) is kept. ModifyRailingDetails / ModifyRailings change it, and more, on an existing railing.",
                         "exclusiveMinimum": 0.0
                     },
                     "postSpacing": {
@@ -7335,8 +7755,7 @@ GS::Optional<GS::UniString> CreateRailingsCommand::GetInputParametersSchema () c
                         "description": "Experimental (not verified live): apply the favorite with ACAPI_Element_ChangeDefaultsExt including its subelement defaults (rails, panels, posts...). ACAPI_Element_GetDefaultsExt is not documented for the Railing and crashed Archicad 29 in GetRailingSystemDefaults. The default is false (the verified ACAPI_Element_ChangeDefaults)."
                     }
                 },
-                "additionalProperties": false,
-                "required": ["coordinates"]
+                "additionalProperties": false
             }
         }
     },
@@ -7347,22 +7766,38 @@ GS::Optional<GS::UniString> CreateRailingsCommand::GetInputParametersSchema () c
 
 GS::Optional<GS::ObjectState> CreateRailingsCommand::SetTypeSpecificParameters (API_Element& element, API_ElementMemo& memo, const Stories& stories, const GS::ObjectState& parameters) const
 {
-    GS::Array<GS::ObjectState> coordinates;
-    parameters.Get ("coordinates", coordinates);
-    if (coordinates.GetSize () < 2) {
-        return CreateErrorResponse (APIERR_BADPARS, "coordinates must have at least 2 points.");
+    RailingLineRequest line;
+    bool lineGiven = false;
+    if (auto err = ParseRailingLine (parameters, line, lineGiven); err.HasValue ()) {
+        return CreateErrorResponse (APIERR_BADPARS, err.Get ());
     }
-    for (UIndex i = 1; i < coordinates.GetSize (); ++i) {
-        if (IsSame2DCoordinate (coordinates[i - 1], coordinates[i])) {
-            return CreateErrorResponse (APIERR_BADPARS, GS::UniString::Printf ("Zero-length segment: coordinates[%u] and coordinates[%u] are identical.", i - 1, i));
-        }
+    if (line.coords.GetSize () < 2) {
+        return CreateErrorResponse (APIERR_BADPARS, "Give coordinates (at least 2 points) or followStair.");
+    }
+    if (!line.nodeZ.IsEmpty () && parameters.Contains ("zCoordinate")) {
+        return CreateErrorResponse (APIERR_BADPARS, "Give either zCoordinate (a flat railing) or node heights (nodeZCoordinates / followStair), not both.");
+    }
+    GS::Optional<API_AttributeIndex> layer;
+    if (auto err = ParseLayerIndex (parameters, layer); err.HasValue ()) {
+        return CreateErrorResponse (APIERR_BADPARS, err.Get ());
+    }
+    if (layer.HasValue ()) {
+        element.header.layer = layer.Get ();
     }
 
     // The base of the railing: bottomOffset is the base height relative to the home story level.
-    // Without zCoordinate the base offset of the favorite (or of the tool defaults) is kept.
+    // Without zCoordinate the base offset of the favorite (or of the tool defaults) is kept; with
+    // node heights the railing sits on the story of its lowest point with base offset 0.
+    double level = 0.0;
     double zCoordinate = 0.0;
     short floorIndex = 0;
-    if (parameters.Get ("zCoordinate", zCoordinate)) {
+    if (!line.nodeZ.IsEmpty ()) {
+        const double lowest = MinOf (line.nodeZ);
+        const auto floorIndexAndOffset = ResolveFloorIndexAndOffset (parameters, "floorIndex", lowest, stories);
+        element.header.floorInd = floorIndexAndOffset.first;
+        level = RailingStoryLevel (floorIndexAndOffset.first, stories);
+        element.railing.bottomOffset = 0.0;
+    } else if (parameters.Get ("zCoordinate", zCoordinate)) {
         const auto floorIndexAndOffset = ResolveFloorIndexAndOffset (parameters, "floorIndex", zCoordinate, stories);
         element.header.floorInd = floorIndexAndOffset.first;
         element.railing.bottomOffset = floorIndexAndOffset.second;
@@ -7375,23 +7810,12 @@ GS::Optional<GS::ObjectState> CreateRailingsCommand::SetTypeSpecificParameters (
     // distribution) come from there, and ACAPI_Element_Create generates every node and segment of
     // the new reference line from them. This follows Do_CreateRailing in the Element_Test example of
     // the API DevKit: only the reference line (coords, parcs, polyZCoords) and nVertices are set.
-    const UInt32 nCoords = coordinates.GetSize ();
-    if (memo.coords != nullptr) {
-        BMKillHandle (reinterpret_cast<GSHandle*> (&memo.coords));
-    }
-    if (memo.parcs != nullptr) {
-        BMKillHandle (reinterpret_cast<GSHandle*> (&memo.parcs));
-    }
-    if (memo.polyZCoords != nullptr) {
-        BMKillHandle (reinterpret_cast<GSHandle*> (&memo.polyZCoords));
-    }
     // The favorite's own reference line must not survive into the new railing (see #576).
-    memo.coords = reinterpret_cast<API_Coord**> (BMAllocateHandle ((nCoords + 1) * sizeof (API_Coord), ALLOCATE_CLEAR, 0));
-    for (UIndex i = 0; i < nCoords; ++i) {
-        (*memo.coords)[i + 1] = Get2DCoordinateFromObjectState (coordinates[i]);
+    FillRailingLineMemo (memo, line.coords, line.nodeZ, level);
+    if (memo.coords == nullptr || memo.polyZCoords == nullptr) {
+        return CreateErrorResponse (APIERR_MEMFULL, "Allocating the railing reference line failed.");
     }
-    memo.polyZCoords = reinterpret_cast<double**> (BMAllocateHandle ((nCoords + 1) * sizeof (double), ALLOCATE_CLEAR, 0));
-    element.railing.nVertices = nCoords;
+    element.railing.nVertices = line.coords.GetSize ();
 
     // The segments are generated from defSegment, so its height and pattern give every segment the
     // asked height and post spacing (the fields ModifyRailingDetails writes on an existing railing).
@@ -7426,39 +7850,459 @@ GS::Optional<GS::ObjectState> CreateRailingsCommand::ChangeAfterCreation (API_El
     // Confirmed live in AC29: ACAPI_Element_Create puts a railing on the active story with the
     // base offset of the defaults, whatever header.floorInd and railing.bottomOffset say. An
     // ACAPI_Element_Change afterwards does move it, so the home story and the offset are set here.
+    RailingLineRequest line;
+    bool lineGiven = false;
+    ParseRailingLine (parameters, line, lineGiven);     // validated in SetTypeSpecificParameters
     double zCoordinate = 0.0;
     short floorIndex = 0;
     const bool hasZCoordinate = parameters.Get ("zCoordinate", zCoordinate);
     const bool hasFloorIndex = parameters.Get ("floorIndex", floorIndex);
-    if (!hasZCoordinate && !hasFloorIndex) {
-        return {};
-    }
 
-    API_Element changed = {};
-    changed.header.guid = element.header.guid;
-    GSErrCode err = ACAPI_Element_Get (&changed);
-    if (err != NoError) {
-        return CreateErrorResponse (err, "The Railing was created, but reading it back to set its story failed.");
+    if (!line.nodeZ.IsEmpty ()) {
+        const auto floorIndexAndOffset = ResolveFloorIndexAndOffset (parameters, "floorIndex", MinOf (line.nodeZ), stories);
+        GSErrCode err = SetRailingBase (element.header.guid, floorIndexAndOffset.first, 0.0);
+        if (err != NoError) {
+            return CreateErrorResponse (err, "The Railing was created, but setting its story failed.");
+        }
+    } else if (hasZCoordinate || hasFloorIndex) {
+        API_Element changed = {};
+        changed.header.guid = element.header.guid;
+        GSErrCode err = ACAPI_Element_Get (&changed);
+        if (err != NoError) {
+            return CreateErrorResponse (err, "The Railing was created, but reading it back to set its story failed.");
+        }
+        double bottomOffset = changed.railing.bottomOffset;
+        short floor = floorIndex;
+        if (hasZCoordinate) {
+            const auto floorIndexAndOffset = ResolveFloorIndexAndOffset (parameters, "floorIndex", zCoordinate, stories);
+            floor = floorIndexAndOffset.first;
+            bottomOffset = floorIndexAndOffset.second;
+        }
+        err = SetRailingBase (element.header.guid, floor, bottomOffset);
+        if (err != NoError) {
+            return CreateErrorResponse (err, "The Railing was created, but setting its story and base offset failed.");
+        }
     }
-
-    API_Element mask = {};
-    ACAPI_ELEMENT_MASK_CLEAR (mask);
-    if (hasZCoordinate) {
-        const auto floorIndexAndOffset = ResolveFloorIndexAndOffset (parameters, "floorIndex", zCoordinate, stories);
-        changed.header.floorInd = floorIndexAndOffset.first;
-        changed.railing.bottomOffset = floorIndexAndOffset.second;
-        ACAPI_ELEMENT_MASK_SET (mask, API_RailingType, bottomOffset);
-    } else {
-        changed.header.floorInd = floorIndex;
+    GS::UniString id;
+    if (parameters.Get ("id", id)) {
+        if (auto err = SetElementInfoString (element.header.guid, id); err.HasValue ()) {
+            return CreateErrorResponse (APIERR_GENERAL, "The Railing was created (" + APIGuidToString (element.header.guid) + "), but its ID was not written: " + err.Get ());
+        }
     }
-    ACAPI_ELEMENT_MASK_SET (mask, API_Elem_Head, floorInd);
-
-    err = ACAPI_Element_Change (&changed, &mask, nullptr, 0, true);
-    if (err != NoError) {
-        return CreateErrorResponse (err, "The Railing was created, but setting its story and base offset failed.");
-    }
-    element.header = changed.header;
     return {};
+}
+
+void CreateRailingsCommand::AddCreationDetails (GS::ObjectState& createdElement, const API_Element& element, const GS::ObjectState& parameters) const
+{
+    RailingLineRequest line;
+    bool lineGiven = false;
+    ParseRailingLine (parameters, line, lineGiven);
+    if (line.nodeZ.IsEmpty ()) {
+        return;
+    }
+    const Stories stories = GetStories ();
+    GS::Array<GS::UniString> errors;
+    GS::UniString method;
+    const double worst = FitRailingNodeHeights (element.header.guid, line.nodeZ, stories, errors, method);
+    GS::ObjectState heights;
+    RailingLineState s;
+    if (ReadRailingLineState (element.header.guid, stories, s) == NoError) {
+        heights = RailingNodeZObjectState (s);
+    }
+    const auto& asked = heights.AddList<double> ("askedNodeZCoordinates");
+    for (double z : line.nodeZ) asked (z);
+    heights.Add ("heightsKept", worst <= 0.001);
+    heights.Add ("largestHeightDifference", worst);
+    heights.Add ("writtenAs", method);
+    createdElement.Add ("heights", heights);
+    if (line.fromStair) {
+        createdElement.Add ("followStair", line.stairDiagnostics);
+    }
+    AddWarningsToResult (createdElement, errors);
+}
+
+// ---- ModifyRailings ------------------------------------------------------------------------
+
+ModifyRailingsCommand::ModifyRailingsCommand () :
+    CommandBase (CommonSchema::Used)
+{
+}
+
+GS::String ModifyRailingsCommand::GetName () const
+{
+    return "ModifyRailings";
+}
+
+GS::Optional<GS::UniString> ModifyRailingsCommand::GetInputParametersSchema () const
+{
+    return GS::UniString (R"({
+    "type": "object",
+    "properties": {
+        "railings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": { "$ref": "#/ElementId" },)") + RailingLineSchemaProperties + R"(
+                    "zCoordinate": { "type": "number", "description": "New absolute base of a flat railing (story from it unless floorIndex)." },
+                    "floorIndex": { "type": "integer", "description": "New home story." },
+                    "forceRecreate": { "type": "boolean", "description": "Recreate the railing (new GUID) even when the change could be made in place." },
+                    "height": { "type": "number", "exclusiveMinimum": 0.0, "description": "As in ModifyRailingDetails." },
+                    "postSpacing": { "type": "number", "exclusiveMinimum": 0.0, "description": "As in ModifyRailingDetails." },
+                    "postDistribution": { "type": "string", "enum": ["FixedLength", "BestDivision"], "description": "As in ModifyRailingDetails." },
+                    "toprail": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "handrail": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "rail": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "panel": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "balusterSpacing": { "type": "number", "exclusiveMinimum": 0.0, "description": "As in ModifyRailingDetails." }
+                },
+                "additionalProperties": false,
+                "required": ["elementId"]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": ["railings"]
+})";
+}
+
+GS::Optional<GS::UniString> ModifyRailingsCommand::GetRawResponseSchema () const
+{
+    return R"({
+        "type": "object",
+        "properties": {
+            "railings": {
+                "type": "array",
+                "description": "Per railing: status 'modifiedInPlace' / 'recreated' / 'unchanged' / 'failed' (then 'error' at the item level and originalUnchanged), method, elementId (new after a recreate), previousElementId, heights (node heights read back with the asked ones), details (the ModifyRailingDetails result), identityWarnings, warnings. A new reference line (coordinates / followStair / another number of points) recreates the railing from its own settings (defNode / defSegment): customized single segments or nodes are not carried over.",
+                "items": { "type": "object" }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["railings"]
+    })";
+}
+
+static GS::ObjectState CreateRailingFailure (GSErrCode code, const GS::UniString& message, const API_Guid& guid, bool originalUnchanged)
+{
+    GS::ObjectState failure = CreateErrorResponse (code, message);
+    failure.Add ("status", GS::UniString ("failed"));
+    failure.Add ("previousElementId", CreateGuidObjectState (guid));
+    failure.Add ("originalUnchanged", originalUnchanged);
+    return failure;
+}
+
+GS::ObjectState ModifyRailingsCommand::Execute (const GS::ObjectState& parameters, GS::ProcessControl& /*processControl*/) const
+{
+    GS::Array<GS::ObjectState> items;
+    parameters.Get ("railings", items);
+    GS::ObjectState response;
+    const auto& results = response.AddList<GS::ObjectState> ("railings");
+    const Stories stories = GetStories ();
+
+    for (const GS::ObjectState& item : items) {
+        const GS::ObjectState* elementId = item.Get ("elementId");
+        if (elementId == nullptr) { results (CreateErrorResponse (APIERR_BADPARS, "elementId is missing.")); continue; }
+        const API_Guid originalGuid = GetGuidFromObjectState (*elementId);
+        API_Element railing = {};
+        railing.header.guid = originalGuid;
+        if (ACAPI_Element_Get (&railing) != NoError || GetElemTypeId (railing.header) != API_RailingID) {
+            results (CreateRailingFailure (APIERR_BADID, "The element is not a Railing.", originalGuid, true));
+            continue;
+        }
+        RailingLineRequest line;
+        bool lineGiven = false;
+        GS::Optional<GS::UniString> inputError = ParseRailingLine (item, line, lineGiven);
+        RailingDetailsRequest details;
+        if (!inputError.HasValue ()) inputError = ParseRailingDetailsRequest (item, details);
+        GS::Optional<API_AttributeIndex> layer;
+        if (!inputError.HasValue ()) inputError = ParseLayerIndex (item, layer);
+        if (!inputError.HasValue () && !line.nodeZ.IsEmpty () && item.Contains ("zCoordinate")) {
+            inputError = GS::UniString ("Give either zCoordinate (a flat railing) or node heights, not both.");
+        }
+        RailingLineState current;
+        if (!inputError.HasValue () && ReadRailingLineState (originalGuid, stories, current) != NoError) {
+            inputError = GS::UniString ("Reading the railing reference line failed.");
+        }
+        if (!inputError.HasValue () && line.coords.IsEmpty () && !line.nodeZ.IsEmpty () && line.nodeZ.GetSize () != current.coords.GetSize ()) {
+            inputError = GS::UniString::Printf ("nodeZCoordinates has %u values; the railing has %u reference line points (give coordinates too to change them).", line.nodeZ.GetSize (), current.coords.GetSize ());
+        }
+        if (inputError.HasValue ()) {
+            results (CreateRailingFailure (APIERR_BADPARS, inputError.Get (), originalGuid, true));
+            continue;
+        }
+
+        bool forceRecreate = false;
+        item.Get ("forceRecreate", forceRecreate);
+        bool newLine = !line.coords.IsEmpty () && line.coords.GetSize () != current.coords.GetSize ();
+        for (UIndex i = 0; i < line.coords.GetSize () && !newLine; ++i) {
+            newLine = std::hypot (line.coords[i].x - current.coords[i].x, line.coords[i].y - current.coords[i].y) > 0.0005;
+        }
+        const bool recreate = newLine || forceRecreate;
+        const GS::Array<API_Coord> coords = line.coords.IsEmpty () ? current.coords : line.coords;
+        GS::Array<double> nodeZ = line.nodeZ;
+        if (recreate && nodeZ.IsEmpty () && !item.Contains ("zCoordinate") && !newLine) {
+            nodeZ = current.nodeZ;     // forceRecreate keeps the heights
+        }
+
+        GS::ObjectState result;
+        result.Add ("previousElementId", CreateGuidObjectState (originalGuid));
+        GS::Array<GS::UniString> warnings;
+        GS::Array<GS::UniString> identityWarnings;
+        GS::UniString failure;
+        GS::UniString method ("none");
+        GS::ObjectState heights;
+        GS::ObjectState detailsResult;
+        API_Guid finalGuid = originalGuid;
+        bool changedSomething = false;
+
+        ACAPI_CallUndoableCommand ("Modify Railing", [&] () -> GSErrCode {
+            // The base: the story of the lowest node (base offset 0) with node heights; zCoordinate
+            // / floorIndex for a flat railing; otherwise as it is.
+            short floorInd = current.floorInd;
+            double bottomOffset = current.bottomOffset;
+            if (!nodeZ.IsEmpty ()) {
+                floorInd = ResolveFloorIndexAndOffset (item, "floorIndex", MinOf (nodeZ), stories).first;
+                bottomOffset = 0.0;
+            } else if (item.Contains ("zCoordinate")) {
+                double z = 0.0;
+                item.Get ("zCoordinate", z);
+                const auto floorIndexAndOffset = ResolveFloorIndexAndOffset (item, "floorIndex", z, stories);
+                floorInd = floorIndexAndOffset.first;
+                bottomOffset = floorIndexAndOffset.second;
+            } else if (item.Contains ("floorIndex")) {
+                Int32 f = 0;
+                item.Get ("floorIndex", f);
+                floorInd = static_cast<short> (f);
+            }
+
+            if (recreate) {
+                // A new reference line: created from the railing's own settings (defNode /
+                // defSegment) with the new line and heights; the old one is deleted after.
+                ElementIdentity identity;
+                for (const GS::UniString& e : CaptureElementIdentity (originalGuid, identity)) identityWarnings.Push ("capture: " + e);
+                if (layer.HasValue ()) identity.layer = layer.Get ();
+                GS::UniString id;
+                if (item.Get ("id", id)) { identity.hasInfoString = true; identity.infoString = id; }
+                API_Element created = railing;
+                created.header.guid = APINULLGuid;
+                created.header.floorInd = floorInd;
+                created.railing.bottomOffset = bottomOffset;
+                created.railing.nVertices = coords.GetSize ();
+                if (layer.HasValue ()) created.header.layer = layer.Get ();
+                API_ElementMemo memo = {};
+                const GS::OnExit memoGuard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+                FillRailingLineMemo (memo, coords, nodeZ, RailingStoryLevel (floorInd, stories));
+                if (memo.coords == nullptr || memo.polyZCoords == nullptr) {
+                    failure = "allocating the reference line failed";
+                    return APIERR_MEMFULL;
+                }
+                GSErrCode err = ACAPI_Element_Create (&created, &memo);
+                if (err != NoError) {
+                    failure = GS::UniString::Printf ("ACAPI_Element_Create of the new railing failed (%d)", static_cast<int> (err));
+                    return err;
+                }
+                API_Guid newGuid = created.header.guid;
+                const auto dropNew = [&] (const GS::UniString& why, GSErrCode code) {
+                    failure = why;
+                    ACAPI_Element_Delete ({ newGuid });
+                    return code;
+                };
+                err = SetRailingBase (newGuid, floorInd, bottomOffset);
+                if (err != NoError) return dropNew (GS::UniString::Printf ("setting the story of the new railing failed (%d)", static_cast<int> (err)), err);
+                if (!nodeZ.IsEmpty ()) {
+                    GS::Array<GS::UniString> fitErrors;
+                    GS::UniString fitMethod;
+                    const double worst = FitRailingNodeHeights (newGuid, nodeZ, stories, fitErrors, fitMethod);
+                    for (const GS::UniString& e : fitErrors) warnings.Push (e);
+                    heights.Add ("writtenAs", fitMethod);
+                    if (worst > 0.001) return dropNew (GS::UniString::Printf ("the node heights of the new railing are %.4f m off", worst), APIERR_GENERAL);
+                }
+                for (const GS::UniString& w : ApplyElementIdentity (newGuid, identity)) identityWarnings.Push (w);
+                err = ACAPI_Element_Delete ({ originalGuid });
+                if (err != NoError) return dropNew (GS::UniString::Printf ("deleting the replaced railing failed (%d)", static_cast<int> (err)), err);
+                finalGuid = newGuid;
+                method = "recreate";
+                changedSomething = true;
+            } else {
+                API_Guid guid = originalGuid;
+                if (floorInd != current.floorInd || std::fabs (bottomOffset - current.bottomOffset) > 1e-9) {
+                    const GSErrCode err = SetRailingBase (guid, floorInd, bottomOffset);
+                    if (err != NoError) {
+                        failure = GS::UniString::Printf ("changing the story / base offset failed (%d)", static_cast<int> (err));
+                        return err;
+                    }
+                    changedSomething = true;
+                }
+                if (!nodeZ.IsEmpty ()) {
+                    GS::Array<GS::UniString> fitErrors;
+                    GS::UniString fitMethod;
+                    const double worst = FitRailingNodeHeights (guid, nodeZ, stories, fitErrors, fitMethod);
+                    for (const GS::UniString& e : fitErrors) warnings.Push (e);
+                    heights.Add ("writtenAs", fitMethod);
+                    if (worst > 0.001) {
+                        failure = GS::UniString::Printf ("the node heights could not be set in place (%.4f m off); give forceRecreate to rebuild the railing with them", worst);
+                        return APIERR_CANCEL;
+                    }
+                    changedSomething = true;
+                }
+                if (layer.HasValue () && layer.Get () != railing.header.layer) {
+                    API_Element changed = {};
+                    changed.header.guid = guid;
+                    API_Element mask = {};
+                    ACAPI_ELEMENT_MASK_CLEAR (mask);
+                    GSErrCode err = ACAPI_Element_Get (&changed);
+                    if (err == NoError) {
+                        changed.header.layer = layer.Get ();
+                        ACAPI_ELEMENT_MASK_SET (mask, API_Elem_Head, layer);
+                        err = ACAPI_Element_Change (&changed, &mask, nullptr, 0, true);
+                        if (err == NoError) guid = changed.header.guid;
+                    }
+                    if (err != NoError) {
+                        failure = GS::UniString::Printf ("changing the layer failed (%d)", static_cast<int> (err));
+                        return err;
+                    }
+                    changedSomething = true;
+                }
+                GS::UniString id;
+                if (item.Get ("id", id)) {
+                    if (auto err = SetElementInfoString (guid, id); err.HasValue ()) {
+                        failure = err.Get ();
+                        return APIERR_GENERAL;
+                    }
+                    changedSomething = true;
+                }
+                finalGuid = guid;
+                method = changedSomething ? "inPlace" : "none";
+            }
+            if (details.ChangesSegment () || details.ChangesPattern () || details.ChangesHandrail () || details.ChangesRail ()
+                || details.toprailVisible.HasValue () || details.panelVisible.HasValue () || details.balusterSpacing.HasValue ()) {
+                detailsResult = ModifyRailingDetails (finalGuid, details);
+                changedSomething = true;
+            }
+            return NoError;
+        });
+
+        if (!failure.IsEmpty ()) {
+            // The undo step returned an error, so Archicad drops what it changed (NOT verified
+            // live); the railing is read again and compared to tell.
+            API_Elem_Head head = {};
+            head.guid = originalGuid;
+            const bool originalExists = ACAPI_Element_GetHeader (&head) == NoError;
+            bool unchanged = false;
+            RailingLineState now;
+            if (originalExists && ReadRailingLineState (originalGuid, stories, now) == NoError) {
+                unchanged = now.floorInd == current.floorInd && std::fabs (now.bottomOffset - current.bottomOffset) <= 1e-9
+                    && now.nodeZ.GetSize () == current.nodeZ.GetSize () && now.coords.GetSize () == current.coords.GetSize ();
+                for (UIndex i = 0; unchanged && i < now.nodeZ.GetSize (); ++i) {
+                    unchanged = std::fabs (now.nodeZ[i] - current.nodeZ[i]) <= 1e-6
+                        && std::hypot (now.coords[i].x - current.coords[i].x, now.coords[i].y - current.coords[i].y) <= 1e-6;
+                }
+            }
+            GS::ObjectState f = CreateRailingFailure (APIERR_GENERAL, "Modifying the railing failed: " + failure + ".", originalGuid, unchanged);
+            f.Add ("originalExists", originalExists);
+            AddWarningsToResult (f, warnings);
+            results (f);
+            continue;
+        }
+        RailingLineState after;
+        if (ReadRailingLineState (finalGuid, stories, after) == NoError) {
+            GS::ObjectState readBack = RailingNodeZObjectState (after);
+            GS::UniString writtenAs;
+            if (heights.Get ("writtenAs", writtenAs)) readBack.Add ("writtenAs", writtenAs);
+            if (!nodeZ.IsEmpty ()) {
+                const auto& asked = readBack.AddList<double> ("askedNodeZCoordinates");
+                for (double z : nodeZ) asked (z);
+            }
+            result.Add ("heights", readBack);
+        }
+        result.Add ("status", GS::UniString (method == "recreate" ? "recreated" : (changedSomething ? "modifiedInPlace" : "unchanged")));
+        result.Add ("method", method);
+        result.Add ("elementId", CreateGuidObjectState (finalGuid));
+        if (line.fromStair) result.Add ("followStair", line.stairDiagnostics);
+        if (!detailsResult.IsEmpty ()) result.Add ("details", detailsResult);
+        if (!identityWarnings.IsEmpty ()) {
+            const auto& list = result.AddList<GS::UniString> ("identityWarnings");
+            for (const GS::UniString& w : identityWarnings) list (w);
+        }
+        if (method == "recreate") {
+            warnings.Push ("The railing was recreated from its own settings: customized single nodes or segments are not carried over, and so is no association to other elements.");
+        }
+        AddWarningsToResult (result, warnings);
+        results (result);
+    }
+    return response;
+}
+
+// ---- GetRailingDetails ---------------------------------------------------------------------
+
+GetRailingDetailsCommand::GetRailingDetailsCommand () :
+    CommandBase (CommonSchema::Used)
+{
+}
+
+GS::String GetRailingDetailsCommand::GetName () const
+{
+    return "GetRailingDetails";
+}
+
+GS::Optional<GS::UniString> GetRailingDetailsCommand::GetInputParametersSchema () const
+{
+    return R"({
+        "type": "object",
+        "properties": {
+            "elements": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": { "elementId": { "$ref": "#/ElementId" } },
+                    "additionalProperties": false,
+                    "required": ["elementId"]
+                }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["elements"]
+    })";
+}
+
+GS::Optional<GS::UniString> GetRailingDetailsCommand::GetRawResponseSchema () const
+{
+    return R"({
+        "type": "object",
+        "properties": {
+            "railings": {
+                "type": "array",
+                "description": "Per railing: floorIndex, storyLevel, bottomOffset, zCoordinate (base), linkToSettings, visibility, isAutoOnStoryVisibility, referenceLinePen, contourPen, nVertices / nNodes / nSegments, defSegment and defNode (the templates), layerIndex, id, coordinates (reference line), heights (nodeZCoordinates absolute, the raw polyZCoordinates and nodeElevations, zModel), nodes[] and segments[] (with elementId), createRequest (a CreateRailings item that rebuilds the line and heights); or an error.",
+                "items": { "type": "object" }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["railings"]
+    })";
+}
+
+GS::ObjectState GetRailingDetailsCommand::Execute (const GS::ObjectState& parameters, GS::ProcessControl& /*processControl*/) const
+{
+    GS::Array<GS::ObjectState> elements;
+    parameters.Get ("elements", elements);
+    GS::ObjectState response;
+    const auto& railings = response.AddList<GS::ObjectState> ("railings");
+    const Stories stories = GetStories ();
+    for (const GS::ObjectState& e : elements) {
+        const GS::ObjectState* elementId = e.Get ("elementId");
+        if (elementId == nullptr) { railings (CreateErrorResponse (APIERR_BADPARS, "elementId is missing.")); continue; }
+        API_Element railing = {};
+        railing.header.guid = GetGuidFromObjectState (*elementId);
+        if (ACAPI_Element_Get (&railing) != NoError || GetElemTypeId (railing.header) != API_RailingID) {
+            railings (CreateErrorResponse (APIERR_BADID, "The element is not a Railing."));
+            continue;
+        }
+        GS::ObjectState details;
+        details.Add ("elementId", CreateGuidObjectState (railing.header.guid));
+        AddRailingDetails (details, railing, stories);
+        railings (details);
+    }
+    return response;
 }
 
 // ============================================================================
