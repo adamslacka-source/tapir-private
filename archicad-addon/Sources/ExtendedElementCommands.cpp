@@ -11534,6 +11534,41 @@ static double StairGlobalPolylineLength (const API_StairPolylineData& line)
     return length;
 }
 
+// The treads (and landing finishes) of a placed stair as its 3D model has them; runOnly: only the
+// treads of the flights (API_StairTreadType::role Run).
+static std::vector<StairRailingGeometry::Tread> GetStairTreads3D (const API_ElementMemo& memo, bool runOnly)
+{
+    std::vector<StairRailingGeometry::Tread> treads;
+    const GSSize n = StairPtrCount (memo.stairTreads);
+    for (GSSize i = 0; i < n; ++i) {
+        if (runOnly && memo.stairTreads[i].role != APISR_Run) continue;
+        GS::Array<API_Coord3D> vertices;
+        if (GetElementVertices3D (memo.stairTreads[i].head, vertices) != NoError || vertices.IsEmpty ()) continue;
+        std::vector<StairRailingGeometry::P3> v;
+        for (const API_Coord3D& c : vertices) v.push_back ({ c.x, c.y, c.z });
+        StairRailingGeometry::Tread t = StairRailingGeometry::MakeTread (v);
+        if (StairRailingGeometry::PolygonArea (t.hull) > 0.05) treads.push_back (t);
+    }
+    return treads;
+}
+
+// The real going of a placed stair (API_StairType::treadDepth reads back 1.0 - live AC29, all 46
+// stairs of the user's project on 2026-12-05): measured on the run treads of its 3D model
+// (StairRailingGeometry::GoingFromTreads). 0 when the stair has no tread finish in 3D.
+static double MeasureStairGoing (const API_Element& element, const API_ElementMemo& memo)
+{
+    double spread = 0.0;
+    return StairRailingGeometry::GoingFromTreads (GetStairTreads3D (memo, true), element.stair.riserHeight, spread);
+}
+
+// The stair settings as GetStairDetails reports them: treadDepth = the measured going.
+static GS::ObjectState ReadStairTypeMeasured (const API_Element& element, const API_ElementMemo& memo, API_StairType settings, bool includeReadOnly)
+{
+    const double going = MeasureStairGoing (element, memo);
+    if (going > 0.0) settings.treadDepth = going;
+    return ReadStairType (settings, includeReadOnly);
+}
+
 // A CreateStairs item that rebuilds the stair: global baseline, absolute z + home story, the
 // turns / segments of every inner point / edge and the full writable "stair" settings (defaults
 // filled from the placed subelements; treadDepth from the baseline because it reads back as 1.0).
@@ -11588,9 +11623,17 @@ static GS::ObjectState BuildStairCreateRequest (const API_Element& element, cons
         }
     }
     FillStairDefaultsFromSubelements (settings, memo);
-    if (!treadDepthRequested && settings.stepNum > 1) {
-        const double baseLength = StairGlobalPolylineLength (line);
-        if (baseLength > 0.0) settings.treadDepth = baseLength / static_cast<double> (settings.stepNum - 1);
+    if (!treadDepthRequested) {
+        // The going measured on the treads (with treadDepthLocked it is what keeps every flight and
+        // landing as long as it was - live 2026-12-05: 6.52 / 19 = 0.343 from the baseline made the
+        // recreate shorten the last flight 2.61 -> 2.54). The baseline estimate only without treads.
+        const double going = MeasureStairGoing (element, memo);
+        if (going > 0.0) {
+            settings.treadDepth = going;
+        } else if (settings.stepNum > 1) {
+            const double baseLength = StairGlobalPolylineLength (line);
+            if (baseLength > 0.0) settings.treadDepth = baseLength / static_cast<double> (settings.stepNum - 1);
+        }
     }
     req.Add ("stair", ReadStairType (settings, false));
     return req;
@@ -11605,7 +11648,14 @@ static GS::ObjectState BuildStairDetails (const API_Element& element, const API_
     const double zBottom = StairAbsoluteBaseZ (element);
     os.Add ("zCoordinate", zBottom);
     os.Add ("zTop", zBottom + stair.totalHeight);
-    os.Add ("stair", ReadStairType (stair, true));
+    {
+        const double going = MeasureStairGoing (element, memo);
+        API_StairType reported = stair;
+        if (going > 0.0) reported.treadDepth = going;
+        os.Add ("stair", ReadStairType (reported, true));
+        os.Add ("treadDepthApi", stair.treadDepth);
+        os.Add ("treadDepthSource", GS::UniString (going > 0.0 ? "treads3D" : "api (no treads in 3D)"));
+    }
     {
         GS::ObjectState sub;
         GS::Array<GS::UniString> errors;
@@ -11749,7 +11799,7 @@ GS::Optional<GS::UniString> ModifyStairsCommand::GetInputParametersSchema () con
                         "baseLinePoints": { "type": "array", "items": { "$ref": "#/Coordinate2D" }, "minItems": 2, "description": "New baseline (global). A pure translation of the current baseline (same count, same offset of every point) moves the stair in place; any other change recreates it. With the same number of points the current turns / segments are kept unless turns / segments are given." },
                         "extendBaseLine": {
                             "type": "object",
-                            "description": "Lengthens (positive) or shortens (negative) the first and / or last baseline edge along its direction, in meters - e.g. the end flight by 0.05. Applied to baseLinePoints when given, otherwise to the current baseline. Recreates the stair (turns and segments kept).",
+                            "description": "Lengthens (positive) or shortens (negative) the first and / or last baseline edge along its direction, in meters. Applied to baseLinePoints when given, otherwise to the current baseline. Recreates the stair (turns, segments and the locked going kept). With treadDepthLocked Archicad fills a flight with whole goings, so the recreate is checked (checkShape) and fails with the original kept when a flight or landing would change; use moveBy to move the stair, or adjustTreadDepth on a single flight.",
                             "properties": {
                                 "start": { "type": "number", "description": "Moves the first point backwards along the first edge." },
                                 "end": { "type": "number", "description": "Moves the last point forwards along the last edge." }
@@ -11771,6 +11821,8 @@ GS::Optional<GS::UniString> ModifyStairsCommand::GetInputParametersSchema () con
                             },
                             "additionalProperties": false
                         },
+                        "adjustTreadDepth": { "type": "boolean", "description": "With extendBaseLine on a single straight flight: the going grows so that the same number of steps fills the longer flight (new going = going + extension / run treads). Refused on a stair with more flights (one going serves all of them)." },
+                        "checkShape": { "type": "boolean", "description": "Default true unless the request changes the shape (baseLinePoints, turns, segments, adjustTreadDepth, heights / going / width / tread / riser / line settings): after a recreate the treads of the 3D model must keep their size, height and spacing (every flight and landing its length, 1 mm; the tread at an extended end may change), otherwise the new stair is deleted and the item fails with the original kept." },
                         "forceRecreate": { "type": "boolean", "description": "Recreate instead of changing the stair in place." },
                         "recreateIfChangeFails": { "type": "boolean", "description": "Default true: when the in-place change is refused or not kept, the stair is recreated (new GUID, same position, the identity carried over)." }
                     },
@@ -11959,7 +12011,7 @@ static GS::Optional<GS::ObjectState> ReadStairSettingsNow (const API_Guid& guid)
         return {};
     }
     FillStairDefaultsFromSubelements (now.stair, nowMemo);
-    GS::ObjectState os = ReadStairType (now.stair, false);
+    GS::ObjectState os = ReadStairTypeMeasured (now, nowMemo, now.stair, false);
     os.Add ("zCoordinate", StairAbsoluteBaseZ (now));
     os.Add ("layerIndex", GetAttributeIndex (now.header.layer));
     GS::ObjectState points;
@@ -12017,6 +12069,11 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
         // The settings to write: placed values (defaults filled from the subelements) + the request.
         API_Element work = element;
         FillStairDefaultsFromSubelements (work.stair, memo);
+        // treadDepth reads back 1.0; the going measured on the treads is the current value (what
+        // GetStairDetails reports, so the same value sent back is no change).
+        const double measuredGoing = MeasureStairGoing (element, memo);
+        if (measuredGoing > 0.0) work.stair.treadDepth = measuredGoing;
+        const std::vector<StairRailingGeometry::Tread> treadsBefore = GetStairTreads3D (memo, false);
         const GS::ObjectState* stairRequest = item.Get ("stair");
         GS::HashSet<GS::String> touched;
         GS::Array<GS::UniString> ignoredReadOnly;
@@ -12069,6 +12126,44 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
                 askedZ += d.z;
             }
         }
+        // treadDepthLocked false on a stair whose baseline has collinear inner points (a straight
+        // stair with a landing): Archicad merges the collinear points of the unlocked stair and the
+        // landings cannot be put back (live 2026-12-05: "Baseline point 1 was not found ...").
+        if (inputError.IsEmpty () && element.stair.treadDepthLocked && !work.stair.treadDepthLocked) {
+            for (UIndex i = 1; i + 1 < currentPoints.GetSize (); ++i) {
+                const double ax = currentPoints[i].x - currentPoints[i - 1].x, ay = currentPoints[i].y - currentPoints[i - 1].y;
+                const double bx = currentPoints[i + 1].x - currentPoints[i].x, by = currentPoints[i + 1].y - currentPoints[i].y;
+                if (std::fabs (ax * by - ay * bx) <= 1e-6 * std::hypot (ax, ay) * std::hypot (bx, by) && ax * bx + ay * by > 0.0) {
+                    inputError = GS::UniString::Printf ("treadDepthLocked false is refused: baseline point %u lies on a straight line (a landing between collinear flights); "
+                        "Archicad merges such points when the going is not locked and the landing is lost. Keep treadDepthLocked true and give stair.treadDepth.", i);
+                    break;
+                }
+            }
+        }
+        // adjustTreadDepth (with extendBaseLine): the going grows so that the same steps fill the
+        // longer flight - only for a stair with a single flight (one going serves all flights).
+        double adjustedGoing = 0.0;
+        bool adjustTreadDepth = false;
+        item.Get ("adjustTreadDepth", adjustTreadDepth);
+        if (inputError.IsEmpty () && adjustTreadDepth) {
+            const GS::ObjectState* ext = item.Get ("extendBaseLine");
+            double start = 0.0, end = 0.0;
+            if (ext != nullptr) { ext->Get ("start", start); ext->Get ("end", end); }
+            const GSSize runTreads = [&] () { GSSize c = 0; for (GSSize i = 0; i < StairPtrCount (memo.stairTreads); ++i) if (memo.stairTreads[i].role == APISR_Run) ++c; return c; } ();
+            const GSSize landingTreads = StairPtrCount (memo.stairTreads) - runTreads;
+            if (ext == nullptr || (start == 0.0 && end == 0.0)) {
+                inputError = "adjustTreadDepth needs extendBaseLine.";
+            } else if (measuredGoing <= 0.0 || runTreads == 0) {
+                inputError = "adjustTreadDepth: the going of the stair cannot be measured (no treads in its 3D model).";
+            } else if (landingTreads > 0 || currentPoints.GetSize () != 2) {
+                inputError = "adjustTreadDepth works only on a single straight flight: one going serves every flight, so a longer going would lengthen the other flights too. "
+                             "Use moveBy to move the stair, or give baseLinePoints for the whole stair.";
+            } else {
+                adjustedGoing = measuredGoing + (start + end) / static_cast<double> (runTreads);
+                work.stair.treadDepth = adjustedGoing;
+                work.stair.treadDepthLocked = true;
+            }
+        }
         if (!inputError.IsEmpty ()) { results (CreateStairFailure (APIERR_BADPARS, inputError, originalGuid, settingsBefore)); continue; }
 
         // A translation of the current baseline (every point by the same vector) moves in place.
@@ -12110,7 +12205,7 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
                     return notKeptList;
                 }
                 FillStairDefaultsFromSubelements (rb.stair, rbMemo);
-                CollectNotKept (*stairRequest, ReadStairType (rb.stair, false), "stair", notKeptList);
+                CollectNotKept (*stairRequest, ReadStairTypeMeasured (rb, rbMemo, rb.stair, false), "stair", notKeptList);
                 return notKeptList;
             };
             // Live 2026-10-22: ACAPI_Element_Change with a fpdLayout mask answered NoError and
@@ -12224,6 +12319,19 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
         // ---- Recreate --------------------------------------------------------------------------
         bool recreated = false;
         GS::Array<GS::ObjectState> railingReport;
+        // The shape check of the recreate: on unless the request changes the shape on purpose.
+        double extendStart = 0.0, extendEnd = 0.0;
+        if (const GS::ObjectState* ext = item.Get ("extendBaseLine"); ext != nullptr) { ext->Get ("start", extendStart); ext->Get ("end", extendEnd); }
+        bool checkShape = !item.Contains ("baseLinePoints") && !item.Contains ("turns") && !item.Contains ("segments") && adjustedGoing <= 0.0;
+        if (stairRequest != nullptr) {
+            static const char* const shapeKeys[] = { "totalHeight", "stepNum", "riserHeight", "flightWidth", "treadDepthLocked", "extraTopTread", "extraBottomTread",
+                                                     "tread", "riser", "baselinePosition", "baselineOffset", "walkingLinePosition", "walkingLineOffset", "rules" };
+            for (const char* key : shapeKeys) if (touched.Contains (key)) checkShape = false;
+            double asked = 0.0;
+            if (stairRequest->Get ("treadDepth", asked) && std::fabs (asked - (measuredGoing > 0.0 ? measuredGoing : element.stair.treadDepth)) > 1e-6) checkShape = false;
+        }
+        item.Get ("checkShape", checkShape);
+        GS::UniString shapeCheck ("not checked");
         if (needRecreate && !done) {
             if (!shapeChange && !forceRecreate && !recreateIfChangeFails) {
                 results (CreateStairFailure (APIERR_GENERAL, changeError + " (recreateIfChangeFails is false).", originalGuid, settingsBefore));
@@ -12234,12 +12342,12 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
             const GS::Array<GS::UniString> captureErrors = CaptureElementIdentity (replacedGuid, identity);
             const GS::Array<API_Guid> nearRailings = CollectRailingsNearStair (element, memo);
 
-            // treadDepth reads back as 1.0 on a placed stair (ADR-002 kap. 8): the value Get gave
-            // back unchanged is not a request - the going comes from the baseline then.
-            bool treadDepthRequested = false;
+            // The measured going (what Get gives) sent back unchanged is not a request - the
+            // recreate takes the measured one again; adjustTreadDepth asks for a new one.
+            bool treadDepthRequested = adjustedGoing > 0.0;
             double askedTreadDepth = 0.0;
             if (stairRequest != nullptr && stairRequest->Get ("treadDepth", askedTreadDepth)) {
-                treadDepthRequested = std::fabs (askedTreadDepth - element.stair.treadDepth) > 1e-9;
+                treadDepthRequested = treadDepthRequested || std::fabs (askedTreadDepth - (measuredGoing > 0.0 ? measuredGoing : element.stair.treadDepth)) > 1e-6;
             }
             GS::ObjectState createItem = BuildStairCreateRequest (element, memo, work.stair, stories, treadDepthRequested);
             GS::ObjectState request;
@@ -12306,6 +12414,28 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
                 if (recreateError.IsEmpty () && (offXY > PosTol || std::fabs (offZ) > PosTol)) {
                     recreateError = GS::UniString::Printf ("the new stair is %.4f m / %.4f m (z) off the asked position", offXY, offZ);
                 }
+                // The flights and landings must keep their lengths (and the treads their size and
+                // height) unless the request changes the shape: compared on the 3D treads, 1 mm.
+                if (recreateError.IsEmpty () && checkShape) {
+                    API_ElementMemo newMemo = {};
+                    const GS::OnExit newMemoGuard ([&newMemo] () { ACAPI_DisposeElemMemoHdls (&newMemo); });
+                    if (treadsBefore.empty ()) {
+                        shapeCheck = "unavailable (no treads in the 3D model of the old stair)";
+                    } else if (ACAPI_Element_GetMemo (newGuid, &newMemo, APIMemoMask_All) == NoError) {
+                        std::string why;
+                        const double extStart = extendStart, extEnd = extendEnd;
+                        if (StairRailingGeometry::CompareTreadShape (treadsBefore, GetStairTreads3D (newMemo, false), 0.001, extStart != 0.0, extEnd != 0.0, why)) {
+                            shapeCheck = "kept";
+                        } else {
+                            shapeCheck = GS::UniString ("changed: ") + why.c_str ();
+                            recreateError = GS::UniString ("the recreated stair has another shape - ") + why.c_str ()
+                                + ". With treadDepthLocked Archicad lays whole goings along each flight, so a longer / shorter flight changes the steps; "
+                                  "move the stair with moveBy instead, or allow a new going with adjustTreadDepth (single flight), or give checkShape false";
+                        }
+                    } else {
+                        shapeCheck = "unavailable (reading the new stair failed)";
+                    }
+                }
                 if (recreateError.IsEmpty ()) {
                     identityWarnings = ApplyElementIdentity (newGuid, identity);
                     const GSErrCode delErr = ACAPI_Element_Delete ({ replacedGuid });
@@ -12319,8 +12449,9 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
                 return NoError;
             });
             if (!recreateError.IsEmpty ()) {
-                GS::ObjectState failure = CreateStairFailure (APIERR_GENERAL, "Recreating the stair failed: " + recreateError + ". The new stair was deleted.", originalGuid, settingsBefore);
+                GS::ObjectState failure = CreateStairFailure (APIERR_GENERAL, "Recreating the stair failed: " + recreateError + ". The new stair was deleted, the original is kept.", originalGuid, settingsBefore);
                 failure.Add ("verification", verification);
+                failure.Add ("shapeCheck", shapeCheck);
                 results (failure);
                 continue;
             }
@@ -12339,6 +12470,7 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
             recreated = true;
             done = true;
             result.Add ("verification", verification);
+            result.Add ("shapeCheck", shapeCheck);
             AddStringList (result, "identityWarnings", identityWarnings);
         }
 
@@ -12367,7 +12499,7 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
             const GS::OnExit readGuard ([&readMemo] () { ACAPI_DisposeElemMemoHdls (&readMemo); });
             if (ACAPI_Element_Get (&readBack) == NoError && ACAPI_Element_GetMemo (finalGuid, &readMemo, APIMemoMask_All) == NoError) {
                 FillStairDefaultsFromSubelements (readBack.stair, readMemo);
-                const GS::ObjectState actual = ReadStairType (readBack.stair, false);
+                const GS::ObjectState actual = ReadStairTypeMeasured (readBack, readMemo, readBack.stair, false);
                 GS::Array<GS::UniString> notKept;
                 CollectNotKept (*stairRequest, actual, "stair", notKept);
                 const auto& list = result.AddList<GS::UniString> ("notKept");
@@ -12383,38 +12515,29 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
 // The line of a railing along one side of a stair (CreateRailings / ModifyRailings followStair).
 // The C API has no railing-to-stair association (API_RailingType and the railing memo have no host
 // member; ACAPI_Element_Create of a Railing takes only the reference line and its z values), so the
-// railing is placed on the line the stair boundary gives, with a z per node.
+// railing is placed on the plan line of the stair boundary of that side with the height of the
+// nosing line under every node. The heights come from the 3D model of the treads: the boundary
+// (memo.stairBoundary vertexData.zValue) carries no heights - 0 on all 46 stairs of the user's
+// project (live 2026-12-05), which made 1.7.3 refuse followStair.
 // ============================================================================
 
-// The boundary of one side as (x, y, z absolute) per vertex, in memo order.
-static GS::Optional<GS::UniString> ReadStairBoundary3D (const API_Element& stair, const API_StairBoundaryData& b, GS::Array<API_Coord3D>& out, bool& hasZ)
+// The plan boundary of one side, project coordinates, memo order.
+static std::vector<StairRailingGeometry::P3> StairBoundaryPlan (const API_Element& stair, const API_StairBoundaryData& b)
 {
-    hasZ = false;
-    if (b.coords == nullptr || b.polygon.nCoords < 2) {
-        return GS::UniString ("the stair boundary has no coordinates");
-    }
-    const Int32 nCoords = b.polygon.nCoords;
+    std::vector<StairRailingGeometry::P3> out;
+    if (b.coords == nullptr) return out;
     const GSSize handleCount = BMGetHandleSize (reinterpret_cast<GSConstHandle> (b.coords)) / static_cast<GSSize> (sizeof (API_Coord));
-    const GSSize nv = StairPtrCount (b.vertexData);
-    // Like the baseline (ADR-002 kap. 8): 1-based with an unused entry 0 when the array is one longer.
-    const Int32 vOffset = nv >= nCoords + 1 ? 0 : (nv == nCoords ? -1 : -2);
-    hasZ = vOffset > -2;
-    const double baseZ = StairAbsoluteBaseZ (stair);
-    for (Int32 k = 1; k <= nCoords && k < handleCount; ++k) {
+    for (Int32 k = 1; k <= b.polygon.nCoords && k < handleCount; ++k) {
         const API_Coord g = StairLocalToGlobal (stair.stair.basePlane, (*b.coords)[k]);
-        double z = baseZ;
-        if (hasZ) {
-            const Int32 index = k + vOffset;
-            if (index >= 0 && index < nv) z = baseZ + b.vertexData[index].zValue;
-        }
-        out.Push (API_Coord3D { g.x, g.y, z });
+        out.push_back ({ g.x, g.y, 0.0 });
     }
-    return {};
+    return out;
 }
 
 GS::Optional<GS::UniString> ComputeStairSideRailingLine (const API_Guid& stairGuid, bool rightSide, double inset,
                                                         GS::Array<API_Coord3D>& points, GS::ObjectState& diagnostics)
 {
+    namespace G = StairRailingGeometry;
     API_Element stair = {};
     stair.header.guid = stairGuid;
     if (ACAPI_Element_Get (&stair) != NoError || GetElemTypeId (stair.header) != API_StairID) {
@@ -12425,47 +12548,30 @@ GS::Optional<GS::UniString> ComputeStairSideRailingLine (const API_Guid& stairGu
     if (ACAPI_Element_GetMemo (stairGuid, &memo, APIMemoMask_All) != NoError) {
         return GS::UniString ("reading the stair memo failed");
     }
-    GS::Array<API_Coord3D> raw, other;
-    bool hasZ = false, otherHasZ = false;
-    if (auto err = ReadStairBoundary3D (stair, memo.stairBoundary[rightSide ? 1 : 0], raw, hasZ); err.HasValue ()) {
-        return err;
+    const std::vector<G::P3> side = StairBoundaryPlan (stair, memo.stairBoundary[rightSide ? 1 : 0]);
+    const std::vector<G::P3> other = StairBoundaryPlan (stair, memo.stairBoundary[rightSide ? 0 : 1]);
+    if (side.size () < 2) {
+        return GS::UniString ("the stair has no boundary on that side");
     }
-    ReadStairBoundary3D (stair, memo.stairBoundary[rightSide ? 0 : 1], other, otherHasZ);
-    diagnostics.Add ("boundaryVertexCount", static_cast<Int32> (raw.GetSize ()));
-    diagnostics.Add ("boundaryHasZ", hasZ);
-    diagnostics.Add ("stairBaseZ", StairAbsoluteBaseZ (stair));
-    diagnostics.Add ("stairTotalHeight", stair.stair.totalHeight);
+    const double sign = G::InwardSign (side, other, rightSide ? 1.0 : -1.0);
+    std::vector<G::P2> line;
+    for (const G::P3& p : G::Inset (side, inset, sign)) line.push_back ({ p.x, p.y });
 
-    // Each 2D position once with its highest z (a riser gives two vertices at one position), the
-    // landings kept horizontal up to where the next flight's slope meets them, straight 3D runs (a
-    // flight of equal steps, a landing) merged into one segment, then the inset towards the side of
-    // the other boundary.
-    namespace G = StairRailingGeometry;
-    const auto toP3 = [] (const GS::Array<API_Coord3D>& from) {
-        std::vector<G::P3> to;
-        for (const API_Coord3D& c : from) to.push_back (G::P3 { c.x, c.y, c.z });
-        return to;
-    };
-    std::vector<G::P3> merged = G::MergeByPosition (toP3 (raw), 0.002);
-    double zMin = 1e30, zMax = -1e30;
-    for (const G::P3& p : merged) { zMin = std::min (zMin, p.z); zMax = std::max (zMax, p.z); }
-    diagnostics.Add ("distinctPositions", static_cast<Int32> (merged.size ()));
-    diagnostics.Add ("zMin", zMin);
-    diagnostics.Add ("zMax", zMax);
-    if (merged.size () < 2) {
-        return GS::UniString ("the stair boundary has fewer than 2 distinct positions");
+    const std::vector<G::Tread> treads = GetStairTreads3D (memo, false);
+    diagnostics.Add ("treads3D", static_cast<Int32> (treads.size ()));
+    diagnostics.Add ("heightSource", GS::UniString ("3D model of the treads (nosing line)"));
+    if (treads.size () < 2) {
+        return GS::UniString ("the 3D model of the stair has no treads (finish not visible, or no 3D model) - give coordinates with nodeZCoordinates instead");
     }
-    if (!hasZ || (zMax - zMin < 0.001 && stair.stair.totalHeight > 0.05)) {
-        return GS::UniString ("the stair boundary carries no heights (stairBoundary vertexData zValue missing or constant) - give coordinates with nodeZCoordinates instead");
+    const G::SlopedLine sloped = G::SlopedNodesAlong (line, treads);
+    diagnostics.Add ("riser", sloped.riser);
+    diagnostics.Add ("going", sloped.going);
+    diagnostics.Add ("profileIntervals", static_cast<Int32> (sloped.profileIntervals));
+    if (!sloped.error.empty ()) {
+        return GS::UniString (sloped.error.c_str ());
     }
-    merged = G::RemoveStraight (G::InsertLandingTransitions (merged), 0.003);
-    const std::vector<G::P3> otherLine = toP3 (other);
-    const double fallbackSign = rightSide ? 1.0 : -1.0;     // NOT verified; used only without the other boundary
-    const double sign = G::InwardSign (merged, otherLine, fallbackSign);
-    diagnostics.Add ("insetSideFrom", GS::UniString (otherLine.size () >= 2 ? "otherBoundary" : "sideName (other boundary missing)"));
     points.Clear ();
-    for (const G::P3& p : G::Inset (merged, inset, sign)) {
-        points.Push (API_Coord3D { p.x, p.y, p.z });
-    }
+    for (const G::P3& p : sloped.nodes) points.Push (API_Coord3D { p.x, p.y, p.z });
+    diagnostics.Add ("nodes", static_cast<Int32> (points.GetSize ()));
     return {};
 }

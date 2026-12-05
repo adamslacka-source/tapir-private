@@ -356,5 +356,10 @@ GS::UniString GetElementInfoString (const API_Guid& elemGuid);
 // reads it back; returns an error text when it failed or was not kept. Inside an undoable command.
 GS::Optional<GS::UniString> SetElementInfoString (const API_Guid& elemGuid, const GS::UniString& infoString);
 
+// Every vertex (project coordinates) of the solid 3D bodies of an element and of its subelements
+// (as Get3DGeometryOfElements gives them; a tread / riser / railing subelement head works too).
+// Defined in ElementCommands.cpp. An error when the element has no 3D model at all.
+GSErrCode GetElementVertices3D (const API_Elem_Head& elemHead, GS::Array<API_Coord3D>& vertices);
+
 bool LoadElementHeaderByGuid (const API_Guid& elementGuid, API_Elem_Head& elementHeader);
 bool DoesElementExist (const API_Guid& elementGuid, API_ElemTypeID expectedTypeId);

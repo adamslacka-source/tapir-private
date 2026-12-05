@@ -1,6 +1,6 @@
 # Mapa polí nástroja Schodisko (Stair) – Get / Create / Modify
 
-Stav: build 1.7.3 (2026-12-05), **neoverené naživo** (test čaká na reštart ArchiCADu: `private-tests/test_stairs_recreate.py`).
+Stav: build 1.7.4 (2026-12-05), **neoverené naživo zápisom** (merania hĺbky stupňa overené čítaním živých schodísk) (test čaká na reštart ArchiCADu: `private-tests/test_stairs_recreate.py`).
 Zdroj: `archicad-addon/Build/DevKits/AC29/Support/Inc/APIdefs_Elements.h` (AC29), kód `archicad-addon/Sources/ExtendedElementCommands.cpp` (`StairFieldMapper`, `GetStairDetails`, `CreateStairs`, `ModifyStairs`). Starší kontext: `ADR-002-nativne-schodiska.md` kap. 12.
 
 ## 1. Príčina chyby z 2026-12-05 (ModifyStairs so zmenou nosnej čiary / výšky)
@@ -16,7 +16,7 @@ Cesta recreate (commit 898a67e): `ModifyStairs` → `BuildStairCreateRequest` (r
 | ďalšie rovnakého druhu | 6162, 6179, 6296 (`nosingSlant`, `riser.angle`, `breakLineAngle` −10..10), pero 0..255, `…NthRiserPosition` 0..1000, `winderSteps…` 0..50 | rovnaké riziko (jednotka uhlov nie je zdokumentovaná) | uhly ±360, pero −1..255, celé čísla −1..100000, zabiehanie 0..400; „rovné aktuálnej“ vždy prejde |
 | read-only kľúče (`owner`, `libId`, `guid`, `role`, `side`, `basePlane`, `treadNum`…) | 6064–6081 | `GetStairDetails.stair` ich obsahuje, zápis ich odmietal | preskočia sa, vrátia sa v `ignoredReadOnly` |
 | enum mimo tabuľky | 5788 | čítanie píše `Unknown(N)`, zápis to nevedel | `Unknown(N)` sa zapíše ako N |
-| `treadDepth` | – | na umiestnenom schodisku sa číta vždy 1,0; v plnom strome Get by recreate nastavil stupeň 1,0 m | hodnota rovná prečítanej sa pri recreate nepovažuje za požiadavku (hĺbka z baseline) |
+| `treadDepth` | – | `API_StairType::treadDepth` sa číta vždy 1,0 (všetkých 46 schodísk, `treadDepthLocked = true`); 1.7.3 pri recreate dosadil `baseline / (stepNum − 1)` = 6,52 / 19 = 0,343 → ArchiCAD s uzamknutou hĺbkou prerozdelil stupne (rameno 2,61 → 2,5423 m) | **1.7.4**: hĺbka sa meria z 3D stupníc (`GoingFromTreads`: vzdialenosť stredov dvoch stupníc o jeden stupeň vyššie; overené na živých dátach: SCH-D4-H 0,29, PS-ST 0,28, SCH013 0,30, SCH045 0,2941, SCH048 0,25 = odstup nábehových hrán v 3D); Get vracia túto hodnotu (`treadDepthSource: treads3D`, surová `treadDepthApi`), createRequest a recreate ju prenesú so zámkom |
 
 ## 2. Úplné pokrytie – `API_StairType` (r. 15644)
 
@@ -26,7 +26,7 @@ Cesta recreate (commit 898a67e): `ModifyStairs` → `BuildStairCreateRequest` (r
 |---|---|---|---|---|
 | totalHeight, topOffset, relativeTopStory, linkToSettings{…} | áno | áno | áno | |
 | flightWidth, stepNum, riserHeight | áno | áno | áno | |
-| treadDepth | áno (vždy 1,0) | áno | áno | skutočná hĺbka = baseline; `goingFromBaseLine` |
+| treadDepth | áno (**nameraná z 3D**, 1.7.4) | áno | áno | surová hodnota API (1,0) v `treadDepthApi` |
 | treadDepthLocked, totalHeightLocked | áno | áno | áno | |
 | nFPDMarkers, nRCPDMarkers, treadNum | áno | ignorované | ignorované | read-only |
 | walkingLineOffset/Position, baselineOffset/Position | áno | áno | áno | |
@@ -66,3 +66,9 @@ Cesta recreate (commit 898a67e): `ModifyStairs` → `BuildStairCreateRequest` (r
 2. Posun (moveBy, zCoordinate, baseline posunutá o rovnaký vektor) → `APIEdit_Drag` na mieste, kontrola 1. bodu a z (0,5 mm).
 3. Zmena tvaru (iná baseline, extendBaseLine, floorIndex, turns, segments) alebo `forceRecreate` → recreate: identita a zábradlia v okolí sa zaznamenajú, nové schodisko sa vytvorí, skontroluje sa poloha (prípadne posun späť), zapíše sa identita, **až potom** sa zmaže pôvodné; ak čokoľvek zlyhá, nové sa zmaže.
 4. Odpoveď: `status` = `modifiedInPlace` | `recreated` | `unchanged` | `failed`; pri `failed` je `error {code, message}` na úrovni položky, `originalExists`, `originalUnchanged` a `differencesFromBefore` z nového prečítania schodiska.
+
+## 5. Oprava 1.7.4 – tvar pri recreate, extendBaseLine, odomknutie hĺbky
+
+* **Kontrola tvaru (`checkShape`, predvolene zapnutá, ak požiadavka tvar zámerne nemení)**: pred recreate sa zapíšu stupnice / podesty z 3D (stred a rozmer boxu, výška), po vytvorení nového schodiska sa porovná výška každej, ich pôdorysný rozmer a vzdialenosť susedných (= dĺžka ramien a podest), tolerancia 1 mm; stupnica na predlžovanom konci sa môže zmeniť. Pri odchýlke sa nové schodisko zmaže, pôvodné ostane, položka `failed` s `shapeCheck: "changed: …"`.
+* **`extendBaseLine` pri uzamknutej hĺbke**: ArchiCAD kladie do ramena celé stupne danej hĺbky, takže predĺženie ramena bez zmeny počtu stupňov tvar zmení → `failed` s odporúčaním `moveBy` (posun na mieste, GUID ostáva). Pre jedno priame rameno `adjustTreadDepth: true` = nová hĺbka `going + predĺženie / počet stupníc`; pri viacerých ramenách odmietnuté (jedna hĺbka platí pre všetky ramená). Pridanie nástupnej / výstupnej plošiny bez stupňov API nemá (segmenty baseline sú len Steps / Landing / DividedLanding medzi bodmi; podesta na konci baseline nie je zdokumentovaná).
+* **`treadDepthLocked: false`** na schodisku s kolineárnymi vnútornými bodmi (priame s medzipodestou – všetky SCH-D4-H, SCH0xx, PS-ST): ArchiCAD pri odomknutí zlúči kolineárne body (nCoords 4 → 2) a podesty sa nedajú vrátiť („Baseline point 1 was not found…“). 1.7.4 to odmietne vopred s vysvetlením; hĺbku meniť cez `stair.treadDepth` so zámkom.

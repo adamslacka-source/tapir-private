@@ -1,5 +1,5 @@
 """
-Sloped railings (build 1.7.3, 2026-12-05) - ONLY on an empty project (untitled, or a copy named
+Sloped railings (build 1.7.4, 2026-12-05) - ONLY on an empty project (untitled, or a copy named
 *test* / *kopia*); never on Kamenne / modely kamenne.
 
     python test_railings_sloped.py --port 19725 [--cleanup] [--favorite "FS_Railing ..."] [--height 1.0]
@@ -86,6 +86,7 @@ def CreateRailing (label, item):
     heights = r.get ('heights', {})
     R.Check (heights.get ('heightsKept') is True, label + ': node heights kept ({})'.format (heights.get ('writtenAs')),
              'largest difference {}; zModel {}'.format (heights.get ('largestHeightDifference'), heights.get ('zModel')))
+    R.Check (str (heights.get ('check3D', '')).find ('not verified') < 0, label + ': 3D check of the add-on', str (heights.get ('check3D')))
     if r.get ('warnings'):
         R.Limit (label + ': warnings', '; '.join (r['warnings'])[:300])
     return r['elementId']

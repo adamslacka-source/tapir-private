@@ -3206,7 +3206,7 @@ var gCommands = [{
                         "baseLinePoints": { "type": "array", "items": { "$ref": "#/Coordinate2D" }, "minItems": 2, "description": "New baseline (global). A pure translation of the current baseline (same count, same offset of every point) moves the stair in place; any other change recreates it. With the same number of points the current turns / segments are kept unless turns / segments are given." },
                         "extendBaseLine": {
                             "type": "object",
-                            "description": "Lengthens (positive) or shortens (negative) the first and / or last baseline edge along its direction, in meters - e.g. the end flight by 0.05. Applied to baseLinePoints when given, otherwise to the current baseline. Recreates the stair (turns and segments kept).",
+                            "description": "Lengthens (positive) or shortens (negative) the first and / or last baseline edge along its direction, in meters. Applied to baseLinePoints when given, otherwise to the current baseline. Recreates the stair (turns, segments and the locked going kept). With treadDepthLocked Archicad fills a flight with whole goings, so the recreate is checked (checkShape) and fails with the original kept when a flight or landing would change; use moveBy to move the stair, or adjustTreadDepth on a single flight.",
                             "properties": {
                                 "start": { "type": "number", "description": "Moves the first point backwards along the first edge." },
                                 "end": { "type": "number", "description": "Moves the last point forwards along the last edge." }
@@ -3228,6 +3228,8 @@ var gCommands = [{
                             },
                             "additionalProperties": false
                         },
+                        "adjustTreadDepth": { "type": "boolean", "description": "With extendBaseLine on a single straight flight: the going grows so that the same number of steps fills the longer flight (new going = going + extension / run treads). Refused on a stair with more flights (one going serves all of them)." },
+                        "checkShape": { "type": "boolean", "description": "Default true unless the request changes the shape (baseLinePoints, turns, segments, adjustTreadDepth, heights / going / width / tread / riser / line settings): after a recreate the treads of the 3D model must keep their size, height and spacing (every flight and landing its length, 1 mm; the tread at an extended end may change), otherwise the new stair is deleted and the item fails with the original kept." },
                         "forceRecreate": { "type": "boolean", "description": "Recreate instead of changing the stair in place." },
                         "recreateIfChangeFails": { "type": "boolean", "description": "Default true: when the in-place change is refused or not kept, the stair is recreated (new GUID, same position, the identity carried over)." }
                     },
@@ -4674,7 +4676,7 @@ var gCommands = [{
                     },
                     "nodeZCoordinates": {
                         "type": "array",
-                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex) with base offset 0; the heights are written as the z values of the reference line and, when Archicad does not keep them, as the node elevations. Cannot be combined with zCoordinate.",
+                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex); the heights are written as the absolute z of the reference line (polyZCoords) and, when Archicad does not keep them, as node elevations (height above the story), then read back from polyZCoords and checked on the 3D model - a railing that does not follow them is deleted and the item fails. Cannot be combined with zCoordinate.",
                         "items": { "type": "number" },
                         "minItems": 2
                     },
@@ -4765,7 +4767,7 @@ var gCommands = [{
                     },
                     "nodeZCoordinates": {
                         "type": "array",
-                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex) with base offset 0; the heights are written as the z values of the reference line and, when Archicad does not keep them, as the node elevations. Cannot be combined with zCoordinate.",
+                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex); the heights are written as the absolute z of the reference line (polyZCoords) and, when Archicad does not keep them, as node elevations (height above the story), then read back from polyZCoords and checked on the 3D model - a railing that does not follow them is deleted and the item fails. Cannot be combined with zCoordinate.",
                         "items": { "type": "number" },
                         "minItems": 2
                     },

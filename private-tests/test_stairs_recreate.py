@@ -1,5 +1,5 @@
 """
-ModifyStairs with a new baseline / height / position (build 1.7.3, 2026-12-05) - ONLY on an empty
+ModifyStairs with a new baseline / height / position (build 1.7.4, 2026-12-05) - ONLY on an empty
 project (untitled, or a copy named *test* / *kopia*); never on Kamenne / modely kamenne.
 
     python test_stairs_recreate.py --port 19725 [--cleanup] [--extend 0.05]
@@ -95,7 +95,12 @@ for index, (name, spec) in enumerate (STAIRS.items ()):
         continue
     guid = r['elementId']
     created.append (guid)
-    before = Snapshot (Details (guid))
+    first = Details (guid)
+    before = Snapshot (first)
+    R.Check (first.get ('treadDepthSource') == 'treads3D' and abs (first['stair']['treadDepth'] - 1.0) > 1e-6, Label (name) + ': GetStairDetails gives the measured going',
+             '{} ({}, API {})'.format (first['stair']['treadDepth'], first.get ('treadDepthSource'), first.get ('treadDepthApi')))
+    R.Check (abs (first['createRequest']['stair']['treadDepth'] - first['stair']['treadDepth']) < 1e-6 and first['createRequest']['stair']['treadDepthLocked'] == first['stair']['treadDepthLocked'],
+             Label (name) + ': createRequest carries the going and its lock')
     R.Check (before['risers'] > 0, Label (name) + ': created', '{} risers, riser {:.4f}'.format (before['risers'], before['riserHeight']))
 
     # a. the whole Get tree back (the 2026-12-05 failure)
@@ -103,6 +108,7 @@ for index, (name, spec) in enumerate (STAIRS.items ()):
     res = Modify ({'elementId': guid, 'stair': d['stair'], 'forceRecreate': True})
     ok = res.get ('status') == 'recreated' and 'error' not in res
     R.Check (ok, Label (name) + ': a. Get -> Modify round trip (forceRecreate)', str (res.get ('error') or res.get ('notKept', ''))[:300])
+    R.Check (res.get ('shapeCheck') == 'kept', Label (name) + ': a. flights and landings unchanged (shapeCheck)', str (res.get ('shapeCheck')))
     if not ok:
         continue
     R.Check (bool (res.get ('ignoredReadOnly')), Label (name) + ': a. read-only keys skipped, not refused', '{} keys'.format (len (res.get ('ignoredReadOnly', []))))
@@ -116,8 +122,14 @@ for index, (name, spec) in enumerate (STAIRS.items ()):
 
     # b. end flight longer
     res = Modify ({'elementId': current, 'extendBaseLine': {'end': args.extend}})
-    ok = res.get ('status') == 'recreated' and 'error' not in res
-    R.Check (ok, Label (name) + ': b. extendBaseLine.end +{:.3f} recreated'.format (args.extend), str (res.get ('error', ''))[:300])
+    # 1.7.4: with the locked going the recreate is shape checked - either the flights and landings
+    # keep their lengths (recreated, shapeCheck kept) or the item fails with the original kept.
+    ok = res.get ('status') == 'recreated' and 'error' not in res and res.get ('shapeCheck') in ('kept', None)
+    refused = res.get ('status') == 'failed' and str (res.get ('shapeCheck', '')).startswith ('changed') and res.get ('originalUnchanged') is True and Exists (current)
+    if refused:
+        R.Limit (Label (name) + ': b. extendBaseLine.end +{:.3f}'.format (args.extend), 'refused, original kept: ' + str (res.get ('shapeCheck'))[:200])
+    else:
+        R.Check (ok, Label (name) + ': b. extendBaseLine.end +{:.3f} recreated with the shape kept'.format (args.extend), str (res.get ('error', res.get ('shapeCheck', '')))[:300])
     if ok:
         newId = res['elementId']
         created.append (newId)

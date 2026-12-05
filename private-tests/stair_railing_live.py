@@ -5,7 +5,7 @@ and are unit tested without Archicad by `python stair_railing_live.py` (selftest
 
 Guards (both tests): --port must be given (no scanning - the instances on 19723 / 19724 hold the
 user's projects), the project must be untitled or have 'test' / 'kopia' / 'copy' in its name and
-never 'kamenn' / 'eden', and the add-on must answer GetAddOnVersion 1.7.3 or newer.
+never 'kamenn' / 'eden', and the add-on must answer GetAddOnVersion 1.7.4 or newer.
 Only the Python standard library is used.
 """
 
@@ -14,7 +14,7 @@ import math
 import sys
 import urllib.request
 
-REQUIRED_VERSION = (1, 7, 3)
+REQUIRED_VERSION = (1, 7, 4)
 FORBIDDEN_NAMES = ('kamenn', 'eden')
 ALLOWED_NAMES = ('test', 'kopia', 'copy')
 
@@ -74,7 +74,7 @@ def Connect (port):
         sys.exit ('Refusing project "{}": open an untitled project or a copy named *test* / *kopia*.'.format (name))
     version = c.Tapir ('GetAddOnVersion').get ('version', '0')
     if ParseVersion (version) < REQUIRED_VERSION:
-        sys.exit ('The add-on answers {} - load the 1.7.3 build first (restart Archicad).'.format (version))
+        sys.exit ('The add-on answers {} - load the 1.7.4 build first (restart Archicad).'.format (version))
     print ('Port {}  project {}  add-on {}'.format (port, name, version))
     return c
 
@@ -252,7 +252,7 @@ def _SelfTest ():
     r.Check (not ProjectAllowed ({'isUntitled': False, 'projectName': 'modely kamenne test'})[0], 'guard: kamenne refused even with test')
     r.Check (ProjectAllowed ({'isUntitled': False, 'projectName': 'schody_test'})[0], 'guard: *test* allowed')
     r.Check (not ProjectAllowed ({'isUntitled': False, 'projectName': 'Dom'})[0], 'guard: other names refused')
-    r.Check (ParseVersion ('1.7.3') >= REQUIRED_VERSION and ParseVersion ('1.7.2') < REQUIRED_VERSION, 'version compare')
+    r.Check (ParseVersion ('1.7.4') >= REQUIRED_VERSION and ParseVersion ('1.7.3') < REQUIRED_VERSION, 'version compare')
 
     # A straight flight along +y: 18 risers 0.1722, going 0.29, width 1.2 centred on x = 0; a riser
     # body = thin box (2 cm) across the flight.
