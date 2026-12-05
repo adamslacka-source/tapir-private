@@ -189,3 +189,12 @@ Overiť naživo: `private-tests/test_stairs_full_coverage.py` (každé zapisovat
 * ModifyStairs: `moveBy` / `zCoordinate` / posunutá baseline = APIEdit_Drag na mieste; `extendBaseLine {start, end}`; turns a segmenty sa pri rovnakom počte bodov prevezmú; recreate prenesie identitu (vrstva, status, poradie kreslenia, ID, klasifikácie, vlastnosti, kategórie), overí polohu a pôvodné zmaže až nakoniec. `status` modifiedInPlace / recreated / unchanged / failed.
 * Zábradlia: väzbu na schodisko C API nemá; `followStair` a `nodeZCoordinates` – `railing-field-map.md`.
 * Testy: `private-tests/test_stairs_recreate.py`, `test_railings_sloped.py` (len prázdny projekt), bez ArchiCADu `stair_railing_live.py`, `test_offline_schemas.py`, `cpp/build_and_run.bat`.
+
+## 15. Živá skúška 1.7.3 (2026-12-05) → opravy 1.7.4
+
+| Chyba | Príčina | Oprava |
+|---|---|---|
+| recreate mení dĺžky ramien (2,61 → 2,5423) | `treadDepth` sa číta 1,0; `BuildStairCreateRequest` dosadil `baseline / (stepNum − 1)` = 0,343 pri `treadDepthLocked` | hĺbka z 3D stupníc (`GoingFromTreads`), Get ju vracia, recreate ju prenesie; kontrola tvaru po recreate (`checkShape`) |
+| `treadDepthLocked:false` → „Baseline point 1 was not found“ | ArchiCAD zlúči kolineárne body baseline | odmietnuté vopred s vysvetlením |
+| zábradlie ploché, výška 30,6 m | `polyZCoords` je absolútne, model ho bral relatívne | `railing-field-map.md` |
+| followStair „no heights“ | `stairBoundary.zValue` = 0 všade | výšky z 3D stupníc (port lib50) |

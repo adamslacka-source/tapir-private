@@ -4790,6 +4790,26 @@ static bool CollectBodiesOfSubelements (const API_Elem_Head& elemHead, bool hasO
     return true;
 }
 
+GSErrCode GetElementVertices3D (const API_Elem_Head& elemHead, GS::Array<API_Coord3D>& vertices)
+{
+    GS::Array<GS::ObjectState> bodies;
+    GSErrCode err = CollectSolidBodies (elemHead, bodies);
+    if (CollectBodiesOfSubelements (elemHead, err == NoError && !bodies.IsEmpty (), bodies)) {
+        err = NoError;
+    }
+    if (err != NoError) {
+        return err;
+    }
+    for (const GS::ObjectState& body : bodies) {
+        GS::Array<GS::ObjectState> list;
+        body.Get ("vertices", list);
+        for (const GS::ObjectState& v : list) {
+            vertices.Push (Get3DCoordinateFromObjectState (v));
+        }
+    }
+    return NoError;
+}
+
 Get3DGeometryOfElementsCommand::Get3DGeometryOfElementsCommand () :
     CommandBase (CommonSchema::Used)
 {

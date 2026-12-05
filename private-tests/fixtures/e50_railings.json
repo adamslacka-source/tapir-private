@@ -1,0 +1,3102 @@
+[
+{
+"guid": "7ED5FA4C-28BB-4F63-940C-A6925DEFB342",
+"id": "ZB175",
+"floorIndex": 7,
+"railingDetails": {
+"elementId": {
+"guid": "7ED5FA4C-28BB-4F63-940C-A6925DEFB342"
+},
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB175",
+"coordinates": [
+{
+"x": -963.98,
+"y": -508.856
+},
+{
+"x": -963.98,
+"y": -507.926
+},
+{
+"x": -960.55,
+"y": -507.926
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -963.98,
+"y": -508.856
+},
+{
+"x": -963.98,
+"y": -507.926
+},
+{
+"x": -960.55,
+"y": -507.926
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "46003202-82C4-457A-829A-5C779C7C8489"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "C0C3C53D-1217-4582-8EB4-5D2CFB539C5D"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "BE1C5115-2361-4A44-9134-BD14E9054E4E"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "E763951F-6134-41E4-9FDE-42363AF39C8C"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "7C8A7151-B686-45AB-B8C8-C32F59C9A6B0"
+}
+}
+]
+},
+"details": {
+"type": "Railing",
+"floorIndex": 7,
+"layerIndex": 76,
+"drawIndex": 7,
+"id": "ZB175",
+"details": {
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB175",
+"coordinates": [
+{
+"x": -963.98,
+"y": -508.856
+},
+{
+"x": -963.98,
+"y": -507.926
+},
+{
+"x": -960.55,
+"y": -507.926
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -963.98,
+"y": -508.856
+},
+{
+"x": -963.98,
+"y": -507.926
+},
+{
+"x": -960.55,
+"y": -507.926
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "46003202-82C4-457A-829A-5C779C7C8489"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "C0C3C53D-1217-4582-8EB4-5D2CFB539C5D"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "BE1C5115-2361-4A44-9134-BD14E9054E4E"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "E763951F-6134-41E4-9FDE-42363AF39C8C"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "7C8A7151-B686-45AB-B8C8-C32F59C9A6B0"
+}
+}
+]
+}
+},
+"bbox": {
+"error": {
+"code": 6000,
+"message": "Internal error (44D0A216-4960-435B-ADF0-CA66D42F8385)"
+}
+}
+},
+{
+"guid": "7D0C6C42-1FA2-4DD3-B706-7F38120AD261",
+"id": "ZB176",
+"floorIndex": 7,
+"railingDetails": {
+"elementId": {
+"guid": "7D0C6C42-1FA2-4DD3-B706-7F38120AD261"
+},
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB176",
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.231
+},
+{
+"x": -966.23,
+"y": -525.301
+},
+{
+"x": -962.8,
+"y": -525.301
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.231
+},
+{
+"x": -966.23,
+"y": -525.301
+},
+{
+"x": -962.8,
+"y": -525.301
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "C3233505-7F49-4DFA-A8B6-B2C3F872EDC0"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "6BE0B634-1510-4D75-9DFE-AE29C333B27D"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "A75630D8-589F-4EDB-B3A6-5B135C9D5A6F"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "AE9EACA3-142B-49B7-B679-EF41F53D6122"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "E91D9465-B098-4485-A50B-63C3260AFC3E"
+}
+}
+]
+},
+"details": {
+"type": "Railing",
+"floorIndex": 7,
+"layerIndex": 76,
+"drawIndex": 7,
+"id": "ZB176",
+"details": {
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB176",
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.231
+},
+{
+"x": -966.23,
+"y": -525.301
+},
+{
+"x": -962.8,
+"y": -525.301
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.231
+},
+{
+"x": -966.23,
+"y": -525.301
+},
+{
+"x": -962.8,
+"y": -525.301
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "C3233505-7F49-4DFA-A8B6-B2C3F872EDC0"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "6BE0B634-1510-4D75-9DFE-AE29C333B27D"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "A75630D8-589F-4EDB-B3A6-5B135C9D5A6F"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "AE9EACA3-142B-49B7-B679-EF41F53D6122"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "E91D9465-B098-4485-A50B-63C3260AFC3E"
+}
+}
+]
+}
+},
+"bbox": {
+"error": {
+"code": 6000,
+"message": "Internal error (44D0A216-4960-435B-ADF0-CA66D42F8385)"
+}
+}
+},
+{
+"guid": "C6C8E2B3-266E-495C-81A6-3878B5F60C7C",
+"id": "ZB177",
+"floorIndex": 7,
+"railingDetails": {
+"elementId": {
+"guid": "C6C8E2B3-266E-495C-81A6-3878B5F60C7C"
+},
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB177",
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.451
+},
+{
+"x": -966.23,
+"y": -527.381
+},
+{
+"x": -962.8,
+"y": -527.381
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.451
+},
+{
+"x": -966.23,
+"y": -527.381
+},
+{
+"x": -962.8,
+"y": -527.381
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "574BCD95-4704-4ED5-926D-265F7CB3E5F8"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "3064B1E1-73AC-45C7-A56A-9D30B37AEF42"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "90B0B650-3E37-40D1-A66B-9DF8C0398E45"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "B31B0F76-EFF5-4093-98C8-84F5C03A8A2E"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "E50A457D-B98D-470C-82EB-76A71AE5C14F"
+}
+}
+]
+},
+"details": {
+"type": "Railing",
+"floorIndex": 7,
+"layerIndex": 76,
+"drawIndex": 7,
+"id": "ZB177",
+"details": {
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB177",
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.451
+},
+{
+"x": -966.23,
+"y": -527.381
+},
+{
+"x": -962.8,
+"y": -527.381
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -966.23,
+"y": -526.451
+},
+{
+"x": -966.23,
+"y": -527.381
+},
+{
+"x": -962.8,
+"y": -527.381
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "574BCD95-4704-4ED5-926D-265F7CB3E5F8"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "3064B1E1-73AC-45C7-A56A-9D30B37AEF42"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "90B0B650-3E37-40D1-A66B-9DF8C0398E45"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "B31B0F76-EFF5-4093-98C8-84F5C03A8A2E"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "E50A457D-B98D-470C-82EB-76A71AE5C14F"
+}
+}
+]
+}
+},
+"bbox": {
+"error": {
+"code": 6000,
+"message": "Internal error (44D0A216-4960-435B-ADF0-CA66D42F8385)"
+}
+}
+},
+{
+"guid": "2283F5E6-9403-4912-82C4-C206896E2A59",
+"id": "ZB178",
+"floorIndex": 7,
+"railingDetails": {
+"elementId": {
+"guid": "2283F5E6-9403-4912-82C4-C206896E2A59"
+},
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB178",
+"coordinates": [
+{
+"x": -963.98,
+"y": -543.826
+},
+{
+"x": -963.98,
+"y": -544.756
+},
+{
+"x": -960.55,
+"y": -544.756
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -963.98,
+"y": -543.826
+},
+{
+"x": -963.98,
+"y": -544.756
+},
+{
+"x": -960.55,
+"y": -544.756
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "3397A15F-5EEC-41C4-A0EC-D4009B8DAC6B"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "CB171359-6092-41C9-A990-AE22C378070D"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "17B2EDD3-D85F-4410-8FD8-12633C882080"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "D1BEE9E4-3D5F-4FBE-B930-EFBF4CB846C2"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "FF92C65D-3ED2-4F67-B486-6F14FAE44F8A"
+}
+}
+]
+},
+"details": {
+"type": "Railing",
+"floorIndex": 7,
+"layerIndex": 76,
+"drawIndex": 7,
+"id": "ZB178",
+"details": {
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB178",
+"coordinates": [
+{
+"x": -963.98,
+"y": -543.826
+},
+{
+"x": -963.98,
+"y": -544.756
+},
+{
+"x": -960.55,
+"y": -544.756
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -963.98,
+"y": -543.826
+},
+{
+"x": -963.98,
+"y": -544.756
+},
+{
+"x": -960.55,
+"y": -544.756
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "3397A15F-5EEC-41C4-A0EC-D4009B8DAC6B"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "CB171359-6092-41C9-A990-AE22C378070D"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "17B2EDD3-D85F-4410-8FD8-12633C882080"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "D1BEE9E4-3D5F-4FBE-B930-EFBF4CB846C2"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "FF92C65D-3ED2-4F67-B486-6F14FAE44F8A"
+}
+}
+]
+}
+},
+"bbox": {
+"error": {
+"code": 6000,
+"message": "Internal error (44D0A216-4960-435B-ADF0-CA66D42F8385)"
+}
+}
+},
+{
+"guid": "22520E96-E231-4873-9FD7-FBFB30F15A84",
+"id": "ZB180",
+"floorIndex": 7,
+"railingDetails": {
+"elementId": {
+"guid": "22520E96-E231-4873-9FD7-FBFB30F15A84"
+},
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 8,
+"nNodes": 8,
+"nSegments": 7,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB180",
+"coordinates": [
+{
+"x": -961.279,
+"y": -554.197579
+},
+{
+"x": -966.473973,
+"y": -548.991553
+},
+{
+"x": -967.162437,
+"y": -547.956727
+},
+{
+"x": -967.71453,
+"y": -546.842769
+},
+{
+"x": -968.121162,
+"y": -545.667882
+},
+{
+"x": -968.326651,
+"y": -544.758077
+},
+{
+"x": -968.47432,
+"y": -543.211616
+},
+{
+"x": -968.47432,
+"y": -513.228469
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05,
+25.05,
+25.05,
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -961.279,
+"y": -554.197579
+},
+{
+"x": -966.473973,
+"y": -548.991553
+},
+{
+"x": -967.162437,
+"y": -547.956727
+},
+{
+"x": -967.71453,
+"y": -546.842769
+},
+{
+"x": -968.121162,
+"y": -545.667882
+},
+{
+"x": -968.326651,
+"y": -544.758077
+},
+{
+"x": -968.47432,
+"y": -543.211616
+},
+{
+"x": -968.47432,
+"y": -513.228469
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1.1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "D0BDA96E-8B30-4831-BBEA-1C54456DF051"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "FBD21D1B-3190-4E3F-848B-8F8268EE4C8E"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "31E5EB65-E329-4AD7-94B8-4CAE06FB7FC4"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "7DAD7692-5DD5-463E-BAB4-D1D3F50FCEA0"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "53A6BA14-E997-4886-9B5D-8D040E02A205"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "E9D2DF8D-3487-4C2A-A9B7-BCDA58900841"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "50E50410-0B2E-4E3F-9C7E-38717876C08A"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "CF305B9B-A586-46AE-9751-F351AFF46FCC"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "2CDE7B81-1408-4F74-B0A6-E45B31775A7F"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "7E2AAF3A-FDCE-4680-8780-85BB04CD937D"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "0C03D7AD-1403-41DE-B683-45FFCBEAF704"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "B45FB475-F53B-4D7F-BB9D-0BE0FFB266E2"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "52402A29-E3B1-4F3C-93FE-E66BCF7A0D70"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "76283084-F546-4AF5-86B4-8706F17350B1"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "08450B65-C7C8-48DC-B7BF-B1D01D328579"
+}
+}
+]
+},
+"details": {
+"type": "Railing",
+"floorIndex": 7,
+"layerIndex": 76,
+"drawIndex": 7,
+"id": "ZB180",
+"details": {
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 8,
+"nNodes": 8,
+"nSegments": 7,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB180",
+"coordinates": [
+{
+"x": -961.279,
+"y": -554.197579
+},
+{
+"x": -966.473973,
+"y": -548.991553
+},
+{
+"x": -967.162437,
+"y": -547.956727
+},
+{
+"x": -967.71453,
+"y": -546.842769
+},
+{
+"x": -968.121162,
+"y": -545.667882
+},
+{
+"x": -968.326651,
+"y": -544.758077
+},
+{
+"x": -968.47432,
+"y": -543.211616
+},
+{
+"x": -968.47432,
+"y": -513.228469
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05,
+25.05,
+25.05,
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0,
+0,
+0,
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -961.279,
+"y": -554.197579
+},
+{
+"x": -966.473973,
+"y": -548.991553
+},
+{
+"x": -967.162437,
+"y": -547.956727
+},
+{
+"x": -967.71453,
+"y": -546.842769
+},
+{
+"x": -968.121162,
+"y": -545.667882
+},
+{
+"x": -968.326651,
+"y": -544.758077
+},
+{
+"x": -968.47432,
+"y": -543.211616
+},
+{
+"x": -968.47432,
+"y": -513.228469
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1.1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "D0BDA96E-8B30-4831-BBEA-1C54456DF051"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "FBD21D1B-3190-4E3F-848B-8F8268EE4C8E"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "31E5EB65-E329-4AD7-94B8-4CAE06FB7FC4"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "7DAD7692-5DD5-463E-BAB4-D1D3F50FCEA0"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "53A6BA14-E997-4886-9B5D-8D040E02A205"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "E9D2DF8D-3487-4C2A-A9B7-BCDA58900841"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "50E50410-0B2E-4E3F-9C7E-38717876C08A"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "CF305B9B-A586-46AE-9751-F351AFF46FCC"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "2CDE7B81-1408-4F74-B0A6-E45B31775A7F"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "7E2AAF3A-FDCE-4680-8780-85BB04CD937D"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "0C03D7AD-1403-41DE-B683-45FFCBEAF704"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "B45FB475-F53B-4D7F-BB9D-0BE0FFB266E2"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "52402A29-E3B1-4F3C-93FE-E66BCF7A0D70"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "76283084-F546-4AF5-86B4-8706F17350B1"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1.1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1.25,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "08450B65-C7C8-48DC-B7BF-B1D01D328579"
+}
+}
+]
+}
+},
+"bbox": {
+"error": {
+"code": 6000,
+"message": "Internal error (44D0A216-4960-435B-ADF0-CA66D42F8385)"
+}
+}
+},
+{
+"guid": "B55F02A5-E9B1-4898-9ED5-8C1D6FAAB6F4",
+"id": "ZB277",
+"floorIndex": 7,
+"railingDetails": {
+"elementId": {
+"guid": "B55F02A5-E9B1-4898-9ED5-8C1D6FAAB6F4"
+},
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB277",
+"coordinates": [
+{
+"x": -965.02,
+"y": -514.876
+},
+{
+"x": -965.02,
+"y": -515.896
+},
+{
+"x": -960.6,
+"y": -515.896
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -965.02,
+"y": -514.876
+},
+{
+"x": -965.02,
+"y": -515.896
+},
+{
+"x": -960.6,
+"y": -515.896
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "1460C7D0-00DB-4808-AA04-F3E76C5EC53A"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "C0364C4E-6B1C-45E8-96BD-2BC32F852C71"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "D080BF5B-D472-4B97-B769-AC56ABD58253"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "5FFC8391-AB89-4194-ADB1-B56A2C613DF5"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "A7A00B3F-2421-4E55-8176-B86685AEAF82"
+}
+}
+]
+},
+"details": {
+"type": "Railing",
+"floorIndex": 7,
+"layerIndex": 76,
+"drawIndex": 7,
+"id": "ZB277",
+"details": {
+"floorIndex": 7,
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zCoordinate": 25.05,
+"linkToSettings": {
+"homeStoryDifference": 7,
+"newCreationMode": false
+},
+"visibility": {
+"showOnHome": true,
+"showAllAbove": false,
+"showAllBelow": false,
+"showRelAbove": 0,
+"showRelBelow": 0
+},
+"isAutoOnStoryVisibility": false,
+"referenceLinePen": 4,
+"contourPen": 1,
+"nVertices": 3,
+"nNodes": 3,
+"nSegments": 2,
+"defSegment": {
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true
+},
+"defNode": {
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0
+},
+"layerIndex": 76,
+"id": "ZB277",
+"coordinates": [
+{
+"x": -965.02,
+"y": -514.876
+},
+{
+"x": -965.02,
+"y": -515.896
+},
+{
+"x": -960.6,
+"y": -515.896
+}
+],
+"heights": {
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"polyZCoordinates": [
+25.05,
+25.05,
+25.05
+],
+"nodeElevations": [
+0,
+0,
+0
+],
+"storyLevel": 25.05,
+"bottomOffset": 0,
+"zModel": "level+bottomOffset+polyZ+nodeElevation"
+},
+"createRequest": {
+"coordinates": [
+{
+"x": -965.02,
+"y": -514.876
+},
+{
+"x": -965.02,
+"y": -515.896
+},
+{
+"x": -960.6,
+"y": -515.896
+}
+],
+"nodeZCoordinates": [
+50.1,
+50.1,
+50.1
+],
+"floorIndex": 7,
+"height": 1,
+"layerIndex": 76
+},
+"nodes": [
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "1460C7D0-00DB-4808-AA04-F3E76C5EC53A"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "C0364C4E-6B1C-45E8-96BD-2BC32F852C71"
+}
+},
+{
+"visible": true,
+"unifyPatterns": false,
+"isStatic": true,
+"visiblePostNum": 1,
+"elevation": 0,
+"postOffset": 0,
+"autoConnectionOffset": true,
+"tiltedPost": false,
+"connectionOffset": 0,
+"endingOffset": 0,
+"elementId": {
+"guid": "D080BF5B-D472-4B97-B769-AC56ABD58253"
+}
+}
+],
+"segments": [
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "5FFC8391-AB89-4194-ADB1-B56A2C613DF5"
+}
+},
+{
+"visible": true,
+"refLineLocation": "Right",
+"height": 1,
+"yOffset": -0.02,
+"zOffset": 0,
+"slantAngle": 1.570796327,
+"skewAngle": 1.570796327,
+"relativeSkewingAngle": false,
+"pattern": {
+"distribution": "BestDivision",
+"length": 1,
+"patternAmount": 1,
+"panelVisible": true
+},
+"handrailVisible": false,
+"handrailHeight": 0.9,
+"toprailVisible": true,
+"elementId": {
+"guid": "A7A00B3F-2421-4E55-8176-B86685AEAF82"
+}
+}
+]
+}
+},
+"bbox": {
+"error": {
+"code": 6000,
+"message": "Internal error (44D0A216-4960-435B-ADF0-CA66D42F8385)"
+}
+}
+}
+]

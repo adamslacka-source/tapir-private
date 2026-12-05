@@ -190,6 +190,10 @@ public:
     virtual GS::Optional<GS::ObjectState> SetTypeSpecificParameters (API_Element& element, API_ElementMemo& memo, const Stories& stories, const GS::ObjectState& parameters) const override;
     virtual GS::Optional<GS::ObjectState> ChangeAfterCreation (API_Element& element, const Stories& stories, const GS::ObjectState& parameters) const override;
     virtual void AddCreationDetails (GS::ObjectState& createdElement, const API_Element& element, const GS::ObjectState& parameters) const override;
+private:
+    // The node heights read back in ChangeAfterCreation, reported by AddCreationDetails (per item).
+    mutable GS::ObjectState pendingHeights;
+    mutable GS::Array<GS::UniString> pendingWarnings;
 };
 
 // Reference line (with the height of every node), base, templates, nodes and segments of a Railing,
