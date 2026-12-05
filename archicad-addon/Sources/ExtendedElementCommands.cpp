@@ -14,6 +14,7 @@
 #include	"ACAPI/Element/Opening/OpeningDefault.hpp"
 #include	"ACAPI/Element/Opening/Opening.hpp"
 #include "Polygon2D.hpp"
+#include "StairRailingGeometry.hpp"
 #endif
 
 #include <algorithm>
@@ -12045,19 +12046,18 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
         GS::UniString inputError;
         if (askedPoints.GetSize () < 2) inputError = "The stair has no baseline to change.";
         if (const GS::ObjectState* ext = item.Get ("extendBaseLine"); ext != nullptr && inputError.IsEmpty ()) {
-            const UIndex n = askedPoints.GetSize ();
-            double by = 0.0;
-            if (ext->Get ("start", by) && by != 0.0) {
-                const double ex = askedPoints[0].x - askedPoints[1].x, ey = askedPoints[0].y - askedPoints[1].y;
-                const double len = std::hypot (ex, ey);
-                if (len + by < StairMinEdgeLength) inputError = GS::UniString::Printf ("extendBaseLine.start %.4f leaves the first edge shorter than %.2f m.", by, StairMinEdgeLength);
-                else { askedPoints[0].x += ex / len * by; askedPoints[0].y += ey / len * by; }
-            }
-            if (ext->Get ("end", by) && by != 0.0 && inputError.IsEmpty ()) {
-                const double ex = askedPoints[n - 1].x - askedPoints[n - 2].x, ey = askedPoints[n - 1].y - askedPoints[n - 2].y;
-                const double len = std::hypot (ex, ey);
-                if (len + by < StairMinEdgeLength) inputError = GS::UniString::Printf ("extendBaseLine.end %.4f leaves the last edge shorter than %.2f m.", by, StairMinEdgeLength);
-                else { askedPoints[n - 1].x += ex / len * by; askedPoints[n - 1].y += ey / len * by; }
+            double start = 0.0, end = 0.0;
+            ext->Get ("start", start);
+            ext->Get ("end", end);
+            std::vector<StairRailingGeometry::P2> pts;
+            for (const API_Coord& c : askedPoints) pts.push_back ({ c.x, c.y });
+            std::string extendError;
+            if (!std::isfinite (start) || !std::isfinite (end)) {
+                inputError = "extendBaseLine values must be finite.";
+            } else if (!StairRailingGeometry::ExtendPolyline (pts, start, end, StairMinEdgeLength, extendError)) {
+                inputError = GS::UniString (extendError.c_str ());
+            } else {
+                for (UIndex i = 0; i < askedPoints.GetSize (); ++i) askedPoints[i] = API_Coord { pts[i].x, pts[i].y };
             }
         }
         if (const GS::ObjectState* move = item.Get ("moveBy"); move != nullptr && inputError.IsEmpty ()) {
@@ -12073,14 +12073,13 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
 
         // A translation of the current baseline (every point by the same vector) moves in place.
         constexpr double PosTol = 0.0005;
-        bool sameShape = askedPoints.GetSize () == currentPoints.GetSize ();
         double dx = 0.0, dy = 0.0;
-        if (sameShape) {
-            dx = askedPoints[0].x - currentPoints[0].x;
-            dy = askedPoints[0].y - currentPoints[0].y;
-            for (UIndex i = 1; i < askedPoints.GetSize () && sameShape; ++i) {
-                sameShape = std::hypot (askedPoints[i].x - currentPoints[i].x - dx, askedPoints[i].y - currentPoints[i].y - dy) <= PosTol;
-            }
+        bool sameShape = false;
+        {
+            std::vector<StairRailingGeometry::P2> cur, ask;
+            for (const API_Coord& c : currentPoints) cur.push_back ({ c.x, c.y });
+            for (const API_Coord& c : askedPoints) ask.push_back ({ c.x, c.y });
+            sameShape = StairRailingGeometry::IsTranslation (cur, ask, PosTol, dx, dy);
         }
         const double dz = askedZ - currentZ;
         const bool moves = sameShape && (std::hypot (dx, dy) > PosTol || std::fabs (dz) > PosTol);
@@ -12382,20 +12381,6 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
 // railing is placed on the line the stair boundary gives, with a z per node.
 // ============================================================================
 
-static double DistancePointToPolyline2D (const API_Coord& p, const GS::Array<API_Coord3D>& line)
-{
-    double best = 1e30;
-    for (UIndex i = 0; i + 1 < line.GetSize (); ++i) {
-        const double ax = line[i].x, ay = line[i].y, bx = line[i + 1].x, by = line[i + 1].y;
-        const double vx = bx - ax, vy = by - ay;
-        const double len2 = vx * vx + vy * vy;
-        double t = len2 > 0.0 ? ((p.x - ax) * vx + (p.y - ay) * vy) / len2 : 0.0;
-        t = std::max (0.0, std::min (1.0, t));
-        best = std::min (best, std::hypot (p.x - (ax + t * vx), p.y - (ay + t * vy)));
-    }
-    return best;
-}
-
 // The boundary of one side as (x, y, z absolute) per vertex, in memo order.
 static GS::Optional<GS::UniString> ReadStairBoundary3D (const API_Element& stair, const API_StairBoundaryData& b, GS::Array<API_Coord3D>& out, bool& hasZ)
 {
@@ -12446,94 +12431,36 @@ GS::Optional<GS::UniString> ComputeStairSideRailingLine (const API_Guid& stairGu
     diagnostics.Add ("stairBaseZ", StairAbsoluteBaseZ (stair));
     diagnostics.Add ("stairTotalHeight", stair.stair.totalHeight);
 
-    // Each 2D position once, with its highest z (a riser gives two vertices at one position).
-    constexpr double SameXY = 0.002;
-    GS::Array<API_Coord3D> merged;
-    for (const API_Coord3D& p : raw) {
-        bool found = false;
-        for (API_Coord3D& q : merged) {
-            if (std::hypot (p.x - q.x, p.y - q.y) <= SameXY) {
-                q.z = std::max (q.z, p.z);
-                found = true;
-                break;
-            }
-        }
-        if (!found) merged.Push (p);
-    }
+    // Each 2D position once with its highest z (a riser gives two vertices at one position), the
+    // landings kept horizontal up to where the next flight's slope meets them, straight 3D runs (a
+    // flight of equal steps, a landing) merged into one segment, then the inset towards the side of
+    // the other boundary.
+    namespace G = StairRailingGeometry;
+    const auto toP3 = [] (const GS::Array<API_Coord3D>& from) {
+        std::vector<G::P3> to;
+        for (const API_Coord3D& c : from) to.push_back (G::P3 { c.x, c.y, c.z });
+        return to;
+    };
+    std::vector<G::P3> merged = G::MergeByPosition (toP3 (raw), 0.002);
     double zMin = 1e30, zMax = -1e30;
-    for (const API_Coord3D& p : merged) { zMin = std::min (zMin, p.z); zMax = std::max (zMax, p.z); }
-    diagnostics.Add ("distinctPositions", static_cast<Int32> (merged.GetSize ()));
+    for (const G::P3& p : merged) { zMin = std::min (zMin, p.z); zMax = std::max (zMax, p.z); }
+    diagnostics.Add ("distinctPositions", static_cast<Int32> (merged.size ()));
     diagnostics.Add ("zMin", zMin);
     diagnostics.Add ("zMax", zMax);
-    if (merged.GetSize () < 2) {
+    if (merged.size () < 2) {
         return GS::UniString ("the stair boundary has fewer than 2 distinct positions");
     }
     if (!hasZ || (zMax - zMin < 0.001 && stair.stair.totalHeight > 0.05)) {
         return GS::UniString ("the stair boundary carries no heights (stairBoundary vertexData zValue missing or constant) - give coordinates with nodeZCoordinates instead");
     }
-
-    // Straight 3D runs (a flight of equal steps, a landing) become one segment.
-    constexpr double Straight = 0.003;
-    bool removed = true;
-    while (removed && merged.GetSize () > 2) {
-        removed = false;
-        for (UIndex i = 1; i + 1 < merged.GetSize (); ++i) {
-            const API_Coord3D& a = merged[i - 1];
-            const API_Coord3D& b = merged[i];
-            const API_Coord3D& c = merged[i + 1];
-            const double vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
-            const double len2 = vx * vx + vy * vy + vz * vz;
-            double t = len2 > 0.0 ? ((b.x - a.x) * vx + (b.y - a.y) * vy + (b.z - a.z) * vz) / len2 : 0.0;
-            if (t <= 0.0 || t >= 1.0) continue;
-            const double ex = a.x + t * vx - b.x, ey = a.y + t * vy - b.y, ez = a.z + t * vz - b.z;
-            if (std::sqrt (ex * ex + ey * ey + ez * ez) <= Straight) {
-                merged.Delete (i);
-                removed = true;
-                break;
-            }
-        }
-    }
-
-    // Inset towards the inside of the stair: the side of the first segment nearer the other boundary.
-    const UIndex n = merged.GetSize ();
-    GS::Array<API_Coord> normals;
-    for (UIndex i = 0; i + 1 < n; ++i) {
-        const double vx = merged[i + 1].x - merged[i].x, vy = merged[i + 1].y - merged[i].y;
-        const double len = std::hypot (vx, vy);
-        normals.Push (len > 1e-9 ? API_Coord { -vy / len, vx / len } : API_Coord { 0.0, 0.0 });
-    }
-    double sign = rightSide ? 1.0 : -1.0;    // fallback when the other boundary is missing (NOT verified)
-    if (other.GetSize () >= 2 && !normals.IsEmpty ()) {
-        const API_Coord mid { (merged[0].x + merged[1].x) / 2.0, (merged[0].y + merged[1].y) / 2.0 };
-        const API_Coord plus { mid.x + normals[0].x * 0.05, mid.y + normals[0].y * 0.05 };
-        const API_Coord minus { mid.x - normals[0].x * 0.05, mid.y - normals[0].y * 0.05 };
-        sign = DistancePointToPolyline2D (plus, other) < DistancePointToPolyline2D (minus, other) ? 1.0 : -1.0;
-        diagnostics.Add ("insetSideFrom", GS::UniString ("otherBoundary"));
-    } else {
-        diagnostics.Add ("insetSideFrom", GS::UniString ("sideName (other boundary missing)"));
-    }
+    merged = G::RemoveStraight (G::InsertLandingTransitions (merged), 0.003);
+    const std::vector<G::P3> otherLine = toP3 (other);
+    const double fallbackSign = rightSide ? 1.0 : -1.0;     // NOT verified; used only without the other boundary
+    const double sign = G::InwardSign (merged, otherLine, fallbackSign);
+    diagnostics.Add ("insetSideFrom", GS::UniString (otherLine.size () >= 2 ? "otherBoundary" : "sideName (other boundary missing)"));
     points.Clear ();
-    for (UIndex i = 0; i < n; ++i) {
-        API_Coord offset { 0.0, 0.0 };
-        if (std::fabs (inset) > 0.0) {
-            if (i == 0) {
-                offset = normals[0];
-            } else if (i == n - 1) {
-                offset = normals[n - 2];
-            } else {
-                const API_Coord& n1 = normals[i - 1];
-                const API_Coord& n2 = normals[i];
-                API_Coord m { n1.x + n2.x, n1.y + n2.y };
-                const double ml = std::hypot (m.x, m.y);
-                const double cosHalf = ml > 1e-9 ? (m.x * n1.x + m.y * n1.y) / ml : 0.0;
-                if (ml > 1e-9 && cosHalf > 0.2) {
-                    offset = API_Coord { m.x / ml / cosHalf, m.y / ml / cosHalf };
-                } else {
-                    offset = n1;
-                }
-            }
-        }
-        points.Push (API_Coord3D { merged[i].x + sign * inset * offset.x, merged[i].y + sign * inset * offset.y, merged[i].z });
+    for (const G::P3& p : G::Inset (merged, inset, sign)) {
+        points.Push (API_Coord3D { p.x, p.y, p.z });
     }
     return {};
 }
