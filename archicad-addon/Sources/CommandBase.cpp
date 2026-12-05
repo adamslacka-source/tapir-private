@@ -1456,3 +1456,172 @@ void DisposeSubElements (GS::Array<API_SubElement>& subElements)
     }
     subElements.Clear ();
 }
+
+// ---- Element identity --------------------------------------------------------------------------
+
+GS::UniString GetElementInfoString (const API_Guid& elemGuid)
+{
+    API_ElementMemo memo = {};
+    const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    if (ACAPI_Element_GetMemo (elemGuid, &memo, APIMemoMask_ElemInfoString) != NoError || memo.elemInfoString == nullptr) {
+        return GS::EmptyUniString;
+    }
+    return *memo.elemInfoString;
+}
+
+GS::Optional<GS::UniString> SetElementInfoString (const API_Guid& elemGuid, const GS::UniString& infoString)
+{
+    API_ElementMemo memo = {};
+    memo.elemInfoString = new GS::UniString (infoString);
+    API_Guid guid = elemGuid;
+    const GSErrCode err = ACAPI_Element_ChangeMemo (guid, APIMemoMask_ElemInfoString, &memo);
+    // Allocated here, so deleted here (not by the Archicad side of ACAPI_DisposeElemMemoHdls).
+    delete memo.elemInfoString;
+    memo.elemInfoString = nullptr;
+    ACAPI_DisposeElemMemoHdls (&memo);
+    if (err != NoError) {
+        return GS::UniString::Printf ("ACAPI_Element_ChangeMemo (element ID) failed (%d)", static_cast<int> (err));
+    }
+    if (GetElementInfoString (elemGuid) != infoString) {
+        return GS::UniString ("the element ID was not kept (read back differs)");
+    }
+    return {};
+}
+
+GS::Array<GS::UniString> CaptureElementIdentity (const API_Guid& elemGuid, ElementIdentity& identity)
+{
+    GS::Array<GS::UniString> errors;
+    API_Element element = {};
+    element.header.guid = elemGuid;
+    GSErrCode err = ACAPI_Element_Get (&element);
+    if (err != NoError) {
+        errors.Push (GS::UniString::Printf ("reading the element failed (%d)", static_cast<int> (err)));
+        return errors;
+    }
+    identity.layer = element.header.layer;
+    identity.renovationStatus = element.header.renovationStatus;
+    identity.drwIndex = element.header.drwIndex;
+
+    {
+        API_ElementMemo memo = {};
+        const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+        err = ACAPI_Element_GetMemo (elemGuid, &memo, APIMemoMask_ElemInfoString);
+        if (err == NoError && memo.elemInfoString != nullptr) {
+            identity.hasInfoString = true;
+            identity.infoString = *memo.elemInfoString;
+        } else if (err != NoError) {
+            errors.Push (GS::UniString::Printf ("reading the element ID failed (%d)", static_cast<int> (err)));
+        }
+    }
+
+    err = ACAPI_Element_GetClassificationItems (elemGuid, identity.classifications);
+    if (err != NoError) {
+        errors.Push (GS::UniString::Printf ("reading the classifications failed (%d)", static_cast<int> (err)));
+    }
+
+    GS::Array<API_PropertyDefinition> definitions;
+    err = ACAPI_Element_GetPropertyDefinitions (elemGuid, API_PropertyDefinitionFilter_UserDefined, definitions);
+    if (err == NoError && !definitions.IsEmpty ()) {
+        GS::Array<API_Property> properties;
+        err = ACAPI_Element_GetPropertyValues (elemGuid, definitions, properties);
+        if (err == NoError) {
+            for (const API_Property& property : properties) {
+                // Only the values set on the element itself: a default (or expression) value comes
+                // back by itself on the new element, and writing it would freeze it.
+                if (property.status == API_Property_HasValue && !property.isDefault && property.definition.canValueBeEditable) {
+                    identity.properties.Push (property);
+                }
+            }
+        }
+    }
+    if (err != NoError) {
+        errors.Push (GS::UniString::Printf ("reading the property values failed (%d)", static_cast<int> (err)));
+    }
+
+    for (const API_ElemCategoryID categoryId : { API_ElemCategory_StructuralFunction, API_ElemCategory_Position }) {
+        API_ElemCategory category = {};
+        category.categoryID = categoryId;
+        API_ElemCategoryValue value = {};
+        if (TAPIR_Element_GetCategoryValue (elemGuid, category, value) == NoError) {
+            identity.categories.Push (value);
+        }
+    }
+    return errors;
+}
+
+GS::Array<GS::UniString> ApplyElementIdentity (API_Guid& elemGuid, const ElementIdentity& identity)
+{
+    GS::Array<GS::UniString> warnings;
+
+    API_Element element = {};
+    element.header.guid = elemGuid;
+    GSErrCode err = ACAPI_Element_Get (&element);
+    if (err != NoError) {
+        warnings.Push (GS::UniString::Printf ("identity: reading the new element failed (%d)", static_cast<int> (err)));
+        return warnings;
+    }
+    const bool headerDiffers = element.header.layer != identity.layer
+        || (identity.renovationStatus != API_UndefinedStatus && element.header.renovationStatus != identity.renovationStatus)
+        || element.header.drwIndex != identity.drwIndex;
+    if (headerDiffers) {
+        API_Element mask = {};
+        ACAPI_ELEMENT_MASK_CLEAR (mask);
+        element.header.layer = identity.layer;
+        ACAPI_ELEMENT_MASK_SET (mask, API_Elem_Head, layer);
+        if (identity.renovationStatus != API_UndefinedStatus) {
+            element.header.renovationStatus = identity.renovationStatus;
+            ACAPI_ELEMENT_MASK_SET (mask, API_Elem_Head, renovationStatus);
+        }
+        element.header.drwIndex = identity.drwIndex;
+        ACAPI_ELEMENT_MASK_SET (mask, API_Elem_Head, drwIndex);
+        // Settings only first (keeps the GUID); a full change when that was not kept.
+        GS::Array<API_Guid> guids;
+        guids.Push (elemGuid);
+        err = ACAPI_Element_ChangeParameters (guids, &element, nullptr, &mask);
+        API_Element readBack = {};
+        readBack.header.guid = elemGuid;
+        const bool kept = err == NoError && ACAPI_Element_Get (&readBack) == NoError && readBack.header.layer == identity.layer
+            && (identity.renovationStatus == API_UndefinedStatus || readBack.header.renovationStatus == identity.renovationStatus);
+        if (!kept) {
+            err = ACAPI_Element_Change (&element, &mask, nullptr, 0, true);
+            if (err == NoError) {
+                elemGuid = element.header.guid;
+                readBack = {};
+                readBack.header.guid = elemGuid;
+                if (ACAPI_Element_Get (&readBack) != NoError || readBack.header.layer != identity.layer) {
+                    warnings.Push ("identity: the layer was not kept");
+                }
+            } else {
+                warnings.Push (GS::UniString::Printf ("identity: writing layer / renovation status / drawing order failed (%d)", static_cast<int> (err)));
+            }
+        }
+    }
+
+    if (identity.hasInfoString && GetElementInfoString (elemGuid) != identity.infoString) {
+        if (auto idErr = SetElementInfoString (elemGuid, identity.infoString); idErr.HasValue ()) {
+            warnings.Push ("identity: " + idErr.Get ());
+        }
+    }
+
+    for (const GS::Pair<API_Guid, API_Guid>& item : identity.classifications) {
+        err = ACAPI_Element_AddClassificationItem (elemGuid, item.second);
+        if (err != NoError) {
+            warnings.Push (GS::UniString::Printf ("identity: classification item %s not written (%d)", APIGuidToString (item.second).ToCStr ().Get (), static_cast<int> (err)));
+        }
+    }
+
+    if (!identity.properties.IsEmpty ()) {
+        err = ACAPI_Element_SetProperties (elemGuid, identity.properties);
+        if (err != NoError) {
+            warnings.Push (GS::UniString::Printf ("identity: writing %d property values failed (%d)", static_cast<int> (identity.properties.GetSize ()), static_cast<int> (err)));
+        }
+    }
+
+    for (const API_ElemCategoryValue& value : identity.categories) {
+        err = TAPIR_Element_SetCategoryValue (elemGuid, value);
+        if (err != NoError) {
+            warnings.Push (GS::UniString::Printf ("identity: category value not written (%d)", static_cast<int> (err)));
+        }
+    }
+    return warnings;
+}

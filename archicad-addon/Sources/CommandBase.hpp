@@ -325,5 +325,36 @@ GSErrCode ChangeToolDefaultsWithSubElements (API_Element& element, API_ElementMe
 
 void DisposeSubElements (GS::Array<API_SubElement>& subElements);
 
+// ---- Element identity (what a recreate must carry over to the new element) ----------------------
+//
+// A recreated element (ModifyStairs / ModifyRailings with a new baseline or reference line) gets
+// a new GUID from ACAPI_Element_Create. Everything that is not part of the element settings is
+// captured from the old element before and written to the new one after: layer, renovation status
+// and drawing order (header), the element ID (memo elemInfoString), the classifications, the
+// user-defined property values that are not default, and the Structural Function / Position
+// categories. Associations to other elements (railing <-> stair, labels, dimensions) are NOT part
+// of it - the API has no call that rebinds them.
+struct ElementIdentity {
+    API_AttributeIndex                          layer = {};
+    API_RenovationStatusType                    renovationStatus = API_UndefinedStatus;
+    char                                        drwIndex = 0;
+    bool                                        hasInfoString = false;
+    GS::UniString                               infoString;
+    GS::Array<GS::Pair<API_Guid, API_Guid>>     classifications;
+    GS::Array<API_Property>                     properties;
+    GS::Array<API_ElemCategoryValue>            categories;
+};
+// Returns the errors of the reads that failed (the rest is still captured).
+GS::Array<GS::UniString> CaptureElementIdentity (const API_Guid& elemGuid, ElementIdentity& identity);
+// Writes the identity to the element; `elemGuid` is updated if Archicad gives the element a new
+// GUID on the header change. Returns what could not be written or was not kept (read back).
+// Must run inside an undoable command.
+GS::Array<GS::UniString> ApplyElementIdentity (API_Guid& elemGuid, const ElementIdentity& identity);
+// The element ID string (memo elemInfoString) of an element; empty when it has none.
+GS::UniString GetElementInfoString (const API_Guid& elemGuid);
+// Writes the element ID string (ACAPI_Element_ChangeMemo with APIMemoMask_ElemInfoString) and
+// reads it back; returns an error text when it failed or was not kept. Inside an undoable command.
+GS::Optional<GS::UniString> SetElementInfoString (const API_Guid& elemGuid, const GS::UniString& infoString);
+
 bool LoadElementHeaderByGuid (const API_Guid& elementGuid, API_Elem_Head& elementHeader);
 bool DoesElementExist (const API_Guid& elementGuid, API_ElemTypeID expectedTypeId);
