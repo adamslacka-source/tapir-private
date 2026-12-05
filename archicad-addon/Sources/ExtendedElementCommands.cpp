@@ -12234,8 +12234,13 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
             const GS::Array<GS::UniString> captureErrors = CaptureElementIdentity (replacedGuid, identity);
             const GS::Array<API_Guid> nearRailings = CollectRailingsNearStair (element, memo);
 
+            // treadDepth reads back as 1.0 on a placed stair (ADR-002 kap. 8): the value Get gave
+            // back unchanged is not a request - the going comes from the baseline then.
             bool treadDepthRequested = false;
-            if (stairRequest != nullptr) treadDepthRequested = stairRequest->Contains ("treadDepth");
+            double askedTreadDepth = 0.0;
+            if (stairRequest != nullptr && stairRequest->Get ("treadDepth", askedTreadDepth)) {
+                treadDepthRequested = std::fabs (askedTreadDepth - element.stair.treadDepth) > 1e-9;
+            }
             GS::ObjectState createItem = BuildStairCreateRequest (element, memo, work.stair, stories, treadDepthRequested);
             GS::ObjectState request;
             {

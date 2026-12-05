@@ -182,3 +182,10 @@ Overiť naživo: `private-tests/test_stairs_full_coverage.py` (každé zapisovat
 | Posledný bod baseline ArchiCAD posunie (1000 → 999,71) | správanie ArchiCADu (koniec baseline sa prispôsobí stupňom) – test to hlási ako INFO, kontrola polohy platí pre všetky body okrem posledného |
 | (e) hĺbka 0,3235 namiesto 0,34 | dôsledok predošlého bodu (baseline 5,78 → 5,50 m); NEOVERENÉ, prečo; test INFO |
 | `SetStairFloorPlanDisplay` vráti úspech, nič nezmení | `ACAPI_Element_Change` s maskou `fpdLayout` vráti NoError bez účinku. `ModifyStairs`: najprv `ACAPI_Element_ChangeParameters` (len nastavenia, GUID ostáva), spätné čítanie; ak nezachované → `ACAPI_Element_Change`, spätné čítanie; ak stále nie → recreate. `SetStairFloorPlanDisplay` ide cez `ModifyStairs`. |
+
+## 14. Recreate s hodnotami z Get, posun na mieste, zábradlia v sklone (2026-12-05, build 1.7.3)
+
+* Chyba z projektu používateľa („stairPitchMinValue … must be a number in -10..10; … surfaceMaterial: no attribute … index 0“): recreate posiela nastavenia prečítané zo schodiska cez JSON do CreateStairs a zápis ich validoval prísnejšie než čítanie. Sklon je v **stupňoch**; atribút 0 = „žiadny“. Opravy, mapa polí a pravidlo „hodnota rovná aktuálnej vždy prejde“: `stair-field-map.md`.
+* ModifyStairs: `moveBy` / `zCoordinate` / posunutá baseline = APIEdit_Drag na mieste; `extendBaseLine {start, end}`; turns a segmenty sa pri rovnakom počte bodov prevezmú; recreate prenesie identitu (vrstva, status, poradie kreslenia, ID, klasifikácie, vlastnosti, kategórie), overí polohu a pôvodné zmaže až nakoniec. `status` modifiedInPlace / recreated / unchanged / failed.
+* Zábradlia: väzbu na schodisko C API nemá; `followStair` a `nodeZCoordinates` – `railing-field-map.md`.
+* Testy: `private-tests/test_stairs_recreate.py`, `test_railings_sloped.py` (len prázdny projekt), bez ArchiCADu `stair_railing_live.py`, `test_offline_schemas.py`, `cpp/build_and_run.bat`.
