@@ -10,7 +10,7 @@ Nový build: `C:\ArchiCAD-addons\TapirAddOn_AC29_Win_private_NEW.apx` (verzia **
 
    ```powershell
    cd C:\ArchiCAD-addons
-   Rename-Item TapirAddOn_AC29_Win_private.apx TapirAddOn_AC29_Win_private_old.apx
+   Rename-Item TapirAddOn_AC29_Win_private.apx TapirAddOn_AC29_Win_private_old_1.7.3.apx
    Rename-Item TapirAddOn_AC29_Win_private_NEW.apx TapirAddOn_AC29_Win_private.apx
    ```
    (Ak hlási „súbor sa používa“, niektorý ArchiCAD ešte beží – vrátiť sa ku kroku 2.)
@@ -32,7 +32,7 @@ Zavrieť oba ArchiCADy a vrátiť pôvodný stav:
 ```powershell
 cd C:\ArchiCAD-addons
 Rename-Item TapirAddOn_AC29_Win_private.apx TapirAddOn_AC29_Win_private_NEW.apx
-Rename-Item TapirAddOn_AC29_Win_private_old.apx TapirAddOn_AC29_Win_private.apx
+Rename-Item TapirAddOn_AC29_Win_private_old_1.7.3.apx TapirAddOn_AC29_Win_private.apx
 ```
 
 ## Testy (nie na rozpracovaných projektoch)
