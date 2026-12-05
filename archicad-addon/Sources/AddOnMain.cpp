@@ -531,7 +531,20 @@ GSErrCode Initialize (void)
         );
         err |= RegisterCommand<CreateRailingsCommand> (
             elementCommands, "1.7.2",
-            "Creates Railing elements along a reference polyline. The posts, rails, panels, balusters and their distribution come from the favorite or from the Railing tool defaults, optionally with another segment height and post spacing; every point of the reference line becomes a node and every pair of consecutive points a segment."
+            "Creates Railing elements along a reference polyline. The posts, rails, panels, balusters and their distribution come from the favorite or from the Railing tool defaults, optionally with another segment height and post spacing; every point of the reference line becomes a node and every pair of consecutive points a segment. "
+            "With nodeZCoordinates every node gets its own height (sloped segments, e.g. along a stair flight, horizontal on a landing); followStair takes the line and the heights from one side of a Stair."
+        );
+        err |= RegisterCommand<ModifyRailingsCommand> (
+            elementCommands, "1.7.3",
+            "Changes existing Railings: the reference line (coordinates or followStair - along one side of a Stair at the height of its nosings and landings), "
+            "the height of every node (nodeZCoordinates: a segment between nodes at different heights is sloped), the base (zCoordinate / floorIndex), layer, element ID "
+            "and every ModifyRailingDetails field. Heights are changed in place; a new reference line recreates the railing from its own settings with its layer, ID, "
+            "classifications and properties. Answers per railing modifiedInPlace / recreated / unchanged / failed with the heights read back."
+        );
+        err |= RegisterCommand<GetRailingDetailsCommand> (
+            elementCommands, "1.7.3",
+            "Returns the reference line of Railings with the absolute height of every node (and the raw polyZCoords / node elevations it is computed from), "
+            "the base, the node and segment templates, every node and segment (height, offsets, slant), layer, ID and a CreateRailings item that rebuilds the line and heights."
         );
         err |= RegisterCommand<SetCurtainWallSystemDefaultsCommand> (
             elementCommands, "1.7.2",

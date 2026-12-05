@@ -9362,6 +9362,37 @@
             "error"
         ]
     },
+    "RailingDetails": {
+        "type": "object",
+        "description": "Details of a Railing (GetDetailsOfElements, GetRailingDetails): the reference line with the absolute height of every node, the base, the node and segment templates, every node and segment, and a CreateRailings item that rebuilds the line and heights.",
+        "properties": {
+            "floorIndex": { "type": "number" },
+            "storyLevel": { "type": "number" },
+            "bottomOffset": { "type": "number", "description": "Base of the railing above its story (API_RailingType::bottomOffset)." },
+            "zCoordinate": { "type": "number", "description": "Absolute base: story level + bottomOffset." },
+            "linkToSettings": { "type": "object" },
+            "visibility": { "type": "object" },
+            "isAutoOnStoryVisibility": { "type": "boolean" },
+            "referenceLinePen": { "type": "number" },
+            "contourPen": { "type": "number" },
+            "nVertices": { "type": "number" },
+            "nNodes": { "type": "number" },
+            "nSegments": { "type": "number" },
+            "defSegment": { "type": "object", "description": "The segment template: visible, refLineLocation, height, yOffset, zOffset, slantAngle, skewAngle, relativeSkewingAngle, pattern, handrail, toprail." },
+            "defNode": { "type": "object", "description": "The node template: visible, unifyPatterns, isStatic, visiblePostNum, elevation, postOffset, autoConnectionOffset, tiltedPost, connectionOffset, endingOffset." },
+            "layerIndex": { "type": "number" },
+            "id": { "type": "string" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/Coordinate2D" } },
+            "heights": {
+                "type": "object",
+                "description": "nodeZCoordinates (absolute height of every node), polyZCoordinates (raw memo z values), nodeElevations, storyLevel, bottomOffset and zModel - how the absolute heights are computed (NOT verified live)."
+            },
+            "nodes": { "type": "array", "items": { "type": "object" } },
+            "segments": { "type": "array", "items": { "type": "object" } },
+            "createRequest": { "type": "object", "description": "A CreateRailings item (coordinates, nodeZCoordinates, floorIndex, height, layerIndex)." }
+        },
+        "required": ["floorIndex", "bottomOffset", "nVertices", "defSegment", "defNode"]
+    },
     "TypeSpecificDetails": {
         "description": "Represents the complete type-specific details of an element. Used as output from GET requests",
         "type": "object",
@@ -9431,6 +9462,9 @@
             },
             {
                 "$ref": "#/LevelDimensionDetails"
+            },
+            {
+                "$ref": "#/RailingDetails"
             },
             {
                 "$ref": "#/NotYetSupportedElementTypeDetails"

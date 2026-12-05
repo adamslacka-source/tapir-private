@@ -2839,6 +2839,23 @@ var gCommands = [{
                             "type": "string",
                             "description": "Optional name of a favorite to base the new element on. Its settings are applied first, then the explicitly given fields override them."
                         },
+                        "layerIndex": {
+                            "type": "integer",
+                            "description": "Optional layer of the new stair (attribute index). Without it (and layerId) the layer of the favorite / tool defaults."
+                        },
+                        "layerId": {
+                            "$ref": "#/AttributeId",
+                            "description": "Optional layer of the new stair (attribute guid), instead of layerIndex."
+                        },
+                        "renovationStatus": {
+                            "type": "string",
+                            "enum": ["Existing", "New", "Demolished"],
+                            "description": "Optional renovation status of the new stair."
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "Optional element ID (the 'id' of GetDetailsOfElements), written after the create (ACAPI_Element_ChangeMemo)."
+                        },
                         "baseLinePoints": {
                             "type": "array",
                             "description": "2D coordinates defining the stair baseline polyline. Minimum 2 points for a straight stair, 3+ for L-shaped or U-shaped stairs. Consecutive points must be at least 5 cm apart.",
@@ -2935,8 +2952,8 @@ var gCommands = [{
                                 "riserGoingRatioMax": { "type": "number" },
                                 "riserPlusGoingMin": { "type": "number" },
                                 "riserPlusGoingMax": { "type": "number" },
-                                "stairPitchMin": { "type": "number", "description": "Angle; unit not documented (NEOVERENE)." },
-                                "stairPitchMax": { "type": "number", "description": "Angle; unit not documented (NEOVERENE)." }
+                                "stairPitchMin": { "type": "number", "description": "Angle in degrees (Archicad read back 20; the header does not document the unit)." },
+                                "stairPitchMax": { "type": "number", "description": "Angle in degrees (Archicad read back 20; the header does not document the unit)." }
                             },
                             "additionalProperties": false
                         },
@@ -2995,7 +3012,7 @@ var gCommands = [{
                         },
                         "stair": {
                             "type": "object",
-                            "description": "Optional. Any writable API_StairType member under its API name, nested as GetStairDetails returns it in 'stair' (rules, tread / riser / structure defaults per run / landing and side, fpdLayout / rcpdLayout, symbols, headroom, ...). Applied first; the other fields of this item override it. Unknown or read-only keys are an error. Coverage table: ADR-002 kap. 12."
+                            "description": "Optional. Any writable API_StairType member under its API name, nested as GetStairDetails returns it in 'stair' (rules, tread / riser / structure defaults per run / landing and side, fpdLayout / rcpdLayout, symbols, headroom, ...). Applied first; the other fields of this item override it. Unknown keys are an error; read-only keys (as GetStairDetails gives them) are skipped. Coverage table: docs/private/stair-field-map.md."
                         },
                         "floorPlanDisplay": {
     "type": "object",
@@ -3185,15 +3202,25 @@ var gCommands = [{
                     "type": "object",
                     "properties": {
                         "elementId": { "$ref": "#/ElementId" },
-                        "stair": { "type": "object", "description": "Any writable API_StairType member under its API name, nested as GetStairDetails returns it (see ADR-002 coverage table). Only the given fields change." },
-                        "baseLinePoints": { "type": "array", "items": { "$ref": "#/Coordinate2D" }, "minItems": 2, "description": "New baseline (global). Forces a recreate." },
-                        "zCoordinate": { "type": "number", "description": "New absolute base z. Forces a recreate." },
-                        "floorIndex": { "type": "integer", "description": "New home story (with zCoordinate). Forces a recreate." },
-                        "turns": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs (all inner points; missing ones keep the current turn). Forces a recreate." },
-                        "segments": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs. Forces a recreate." },
+                        "stair": { "type": "object", "description": "Any writable API_StairType member under its API name, nested as GetStairDetails returns it (coverage: docs/private/stair-field-map.md). Only the given fields change. Read-only keys (as GetStairDetails gives them) are skipped and listed in ignoredReadOnly." },
+                        "baseLinePoints": { "type": "array", "items": { "$ref": "#/Coordinate2D" }, "minItems": 2, "description": "New baseline (global). A pure translation of the current baseline (same count, same offset of every point) moves the stair in place; any other change recreates it. With the same number of points the current turns / segments are kept unless turns / segments are given." },
+                        "extendBaseLine": {
+                            "type": "object",
+                            "description": "Lengthens (positive) or shortens (negative) the first and / or last baseline edge along its direction, in meters - e.g. the end flight by 0.05. Applied to baseLinePoints when given, otherwise to the current baseline. Recreates the stair (turns and segments kept).",
+                            "properties": {
+                                "start": { "type": "number", "description": "Moves the first point backwards along the first edge." },
+                                "end": { "type": "number", "description": "Moves the last point forwards along the last edge." }
+                            },
+                            "additionalProperties": false
+                        },
+                        "moveBy": { "$ref": "#/Coordinate3D", "description": "Moves the stair by this vector (x, y, z in meters) in place (APIEdit_Drag, the settings stay). Combined with baseLinePoints / extendBaseLine it shifts the new baseline." },
+                        "zCoordinate": { "type": "number", "description": "New absolute base z. Alone (with or without moveBy / a translated baseline) the stair is moved in place; with floorIndex or a changed shape it is recreated." },
+                        "floorIndex": { "type": "integer", "description": "New home story (with zCoordinate). Recreates the stair." },
+                        "turns": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs (all inner points; missing ones keep what Archicad derives). Recreates the stair." },
+                        "segments": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs. Recreates the stair." },
                         "subelements": {
                             "type": "object",
-                            "description": "Experimental (NOT verified live): fields of single placed subelements, by their index in GetStairDetails.subelements, changed through the stair memo (APIMemoMask_StairTread / Riser / Structure).",
+                            "description": "Experimental (NOT verified live): fields of single placed subelements, by their index in GetStairDetails.subelements, changed through the stair memo (APIMemoMask_StairTread / Riser / Structure). Only when the stair is not recreated.",
                             "properties": {
                                 "treads": { "type": "array", "items": { "type": "object" } },
                                 "risers": { "type": "array", "items": { "type": "object" } },
@@ -3201,8 +3228,8 @@ var gCommands = [{
                             },
                             "additionalProperties": false
                         },
-                        "forceRecreate": { "type": "boolean", "description": "Recreate instead of ACAPI_Element_Change." },
-                        "recreateIfChangeFails": { "type": "boolean", "description": "Default true: when ACAPI_Element_Change refuses the change, the stair is recreated (new GUID, same position)." }
+                        "forceRecreate": { "type": "boolean", "description": "Recreate instead of changing the stair in place." },
+                        "recreateIfChangeFails": { "type": "boolean", "description": "Default true: when the in-place change is refused or not kept, the stair is recreated (new GUID, same position, the identity carried over)." }
                     },
                     "additionalProperties": false,
                     "required": ["elementId"]
@@ -3217,7 +3244,7 @@ var gCommands = [{
         "properties": {
             "stairs": {
                 "type": "array",
-                "description": "Per stair: elementId (new one after a recreate), previousElementId, method ('change' | 'recreate'), changeError (why Change was not used), notKept (requested fields Archicad did not keep, from the read-back); or an error.",
+                "description": "Per stair: status 'modifiedInPlace' (guidChanged tells whether Archicad gave it a new GUID), 'recreated' (new elementId, the replaced one in previousElementId), 'unchanged' (nothing asked) or 'failed' (then 'error' {code, message} at the item level, originalExists / originalUnchanged / differencesFromBefore from a read-back of the stair); method ('changeParameters' | 'change' | 'move' | 'changeParameters+move' | 'recreate' | 'none'), changeError (why the in-place change was not used), notKept (requested settings Archicad did not keep), ignoredReadOnly (read-only keys of the request), verification (position and height read back), identityWarnings (layer, ID, classification, properties not carried over), railings (railings next to a recreated stair with status kept / deleted; the API has no railing-to-stair association, so whether a kept railing still follows the stair is unknown), warnings.",
                 "items": { "type": "object" }
             }
         },
@@ -4624,7 +4651,7 @@ var gCommands = [{
             },{
                 "name": "CreateRailings",
                 "version": "1.7.2",
-                "description": "Creates Railing elements along a reference polyline. The posts, rails, panels, balusters and their distribution come from the favorite or from the Railing tool defaults, optionally with another segment height and post spacing; every point of the reference line becomes a node and every pair of consecutive points a segment.",
+                "description": "Creates Railing elements along a reference polyline. The posts, rails, panels, balusters and their distribution come from the favorite or from the Railing tool defaults, optionally with another segment height and post spacing; every point of the reference line becomes a node and every pair of consecutive points a segment. With nodeZCoordinates every node gets its own height (sloped segments, e.g. along a stair flight, horizontal on a landing); followStair takes the line and the heights from one side of a Stair.",
                 "inputScheme": {
     "type": "object",
     "properties": {
@@ -4637,17 +4664,42 @@ var gCommands = [{
                 "properties": {
                     "favoriteName": {
                         "type": "string",
-                        "description": "Optional name of a favorite to base the new element on. Its settings are applied first, then the explicitly given fields override them."
+                        "description": "Optional name of a favorite to base the new element on (e.g. a custom FS_Railing favorite). Its settings are applied first, then the explicitly given fields override them - the node heights are written after the create."
                     },
                     "coordinates": {
                         "type": "array",
-                        "description": "The reference line of the railing on the floor plan, at least 2 points. Every pair of consecutive points becomes one railing segment; every point becomes a railing node.",
+                        "description": "The reference line of the railing on the floor plan, at least 2 points. Every pair of consecutive points becomes one railing segment; every point becomes a railing node. Give it or followStair.",
                         "items": { "$ref": "#/Coordinate2D" },
                         "minItems": 2
                     },
+                    "nodeZCoordinates": {
+                        "type": "array",
+                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex) with base offset 0; the heights are written as the z values of the reference line and, when Archicad does not keep them, as the node elevations. Cannot be combined with zCoordinate.",
+                        "items": { "type": "number" },
+                        "minItems": 2
+                    },
+                    "followStair": {
+                        "type": "object",
+                        "description": "Instead of coordinates: the railing runs along one side of a stair - the stair boundary of that side, at the height of the nosings and landings, moved 'inset' meters inwards; straight runs become one sloped segment, landings horizontal ones. The C API has no railing-to-stair association, so the railing does NOT follow later changes of the stair (run ModifyRailings with followStair again). With height 1.0 the top of the railing is 1.0 m above the nosing line.",
+                        "properties": {
+                            "stairId": { "$ref": "#/ElementId" },
+                            "side": { "type": "string", "enum": ["Left", "Right"], "description": "Side in the walking direction (stair boundary 0 = Left, 1 = Right). Default Right." },
+                            "inset": { "type": "number", "description": "Distance from the stair edge towards the inside of the stair, in meters (default 0)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["stairId"]
+                    },
+                    "layerIndex": {
+                        "type": "integer",
+                        "description": "Optional layer (attribute index)."
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "Optional element ID (the 'id' of GetDetailsOfElements)."
+                    },
                     "zCoordinate": {
                         "type": "number",
-                        "description": "Optional absolute elevation of the railing base. The home story is derived from it unless floorIndex is given; the remainder becomes the base offset of the railing from that story. Without it the base offset of the favorite (or of the tool defaults) is kept."
+                        "description": "Optional absolute elevation of the railing base (a flat railing). The home story is derived from it unless floorIndex is given; the remainder becomes the base offset of the railing from that story. Without it the base offset of the favorite (or of the tool defaults) is kept."
                     },
                     "floorIndex": {
                         "type": "integer",
@@ -4655,7 +4707,7 @@ var gCommands = [{
                     },
                     "height": {
                         "type": "number",
-                        "description": "Optional height of the railing segments. Without it the height of the favorite (or of the tool defaults) is kept. ModifyRailingDetails changes it, and more, on an existing railing.",
+                        "description": "Optional height of the railing segments above the reference line. Without it the height of the favorite (or of the tool defaults) is kept. ModifyRailingDetails / ModifyRailings change it, and more, on an existing railing.",
                         "exclusiveMinimum": 0.0
                     },
                     "postSpacing": {
@@ -4673,8 +4725,7 @@ var gCommands = [{
                         "description": "Experimental (not verified live): apply the favorite with ACAPI_Element_ChangeDefaultsExt including its subelement defaults (rails, panels, posts...). ACAPI_Element_GetDefaultsExt is not documented for the Railing and crashed Archicad 29 in GetRailingSystemDefaults. The default is false (the verified ACAPI_Element_ChangeDefaults)."
                     }
                 },
-                "additionalProperties": false,
-                "required": ["coordinates"]
+                "additionalProperties": false
             }
         }
     },
@@ -4692,6 +4743,114 @@ var gCommands = [{
         "required": [
             "elements"
         ]
+    }
+            },{
+                "name": "ModifyRailings",
+                "version": "1.7.3",
+                "description": "Changes existing Railings: the reference line (coordinates or followStair - along one side of a Stair at the height of its nosings and landings), the height of every node (nodeZCoordinates: a segment between nodes at different heights is sloped), the base (zCoordinate / floorIndex), layer, element ID and every ModifyRailingDetails field. Heights are changed in place; a new reference line recreates the railing from its own settings with its layer, ID, classifications and properties. Answers per railing modifiedInPlace / recreated / unchanged / failed with the heights read back.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "railings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": { "$ref": "#/ElementId" },
+                    "coordinates": {
+                        "type": "array",
+                        "description": "The reference line of the railing on the floor plan, at least 2 points. Every pair of consecutive points becomes one railing segment; every point becomes a railing node. Give it or followStair.",
+                        "items": { "$ref": "#/Coordinate2D" },
+                        "minItems": 2
+                    },
+                    "nodeZCoordinates": {
+                        "type": "array",
+                        "description": "Optional absolute height of the reference line at every point (one per coordinate). A segment between two points at different heights is sloped: the rails, top rail, handrails and infill follow it, the posts stay vertical - e.g. the nosing line of a stair flight, horizontal on a landing. The railing goes on the story of the lowest point (or floorIndex) with base offset 0; the heights are written as the z values of the reference line and, when Archicad does not keep them, as the node elevations. Cannot be combined with zCoordinate.",
+                        "items": { "type": "number" },
+                        "minItems": 2
+                    },
+                    "followStair": {
+                        "type": "object",
+                        "description": "Instead of coordinates: the railing runs along one side of a stair - the stair boundary of that side, at the height of the nosings and landings, moved 'inset' meters inwards; straight runs become one sloped segment, landings horizontal ones. The C API has no railing-to-stair association, so the railing does NOT follow later changes of the stair (run ModifyRailings with followStair again). With height 1.0 the top of the railing is 1.0 m above the nosing line.",
+                        "properties": {
+                            "stairId": { "$ref": "#/ElementId" },
+                            "side": { "type": "string", "enum": ["Left", "Right"], "description": "Side in the walking direction (stair boundary 0 = Left, 1 = Right). Default Right." },
+                            "inset": { "type": "number", "description": "Distance from the stair edge towards the inside of the stair, in meters (default 0)." }
+                        },
+                        "additionalProperties": false,
+                        "required": ["stairId"]
+                    },
+                    "layerIndex": {
+                        "type": "integer",
+                        "description": "Optional layer (attribute index)."
+                    },
+                    "id": {
+                        "type": "string",
+                        "description": "Optional element ID (the 'id' of GetDetailsOfElements)."
+                    },
+                    "zCoordinate": { "type": "number", "description": "New absolute base of a flat railing (story from it unless floorIndex)." },
+                    "floorIndex": { "type": "integer", "description": "New home story." },
+                    "forceRecreate": { "type": "boolean", "description": "Recreate the railing (new GUID) even when the change could be made in place." },
+                    "height": { "type": "number", "exclusiveMinimum": 0.0, "description": "As in ModifyRailingDetails." },
+                    "postSpacing": { "type": "number", "exclusiveMinimum": 0.0, "description": "As in ModifyRailingDetails." },
+                    "postDistribution": { "type": "string", "enum": ["FixedLength", "BestDivision"], "description": "As in ModifyRailingDetails." },
+                    "toprail": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "handrail": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "rail": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "panel": { "type": "object", "description": "As in ModifyRailingDetails." },
+                    "balusterSpacing": { "type": "number", "exclusiveMinimum": 0.0, "description": "As in ModifyRailingDetails." }
+                },
+                "additionalProperties": false,
+                "required": ["elementId"]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": ["railings"]
+},
+                "outputScheme": {
+        "type": "object",
+        "properties": {
+            "railings": {
+                "type": "array",
+                "description": "Per railing: status 'modifiedInPlace' / 'recreated' / 'unchanged' / 'failed' (then 'error' at the item level and originalUnchanged), method, elementId (new after a recreate), previousElementId, heights (node heights read back with the asked ones), details (the ModifyRailingDetails result), identityWarnings, warnings. A new reference line (coordinates / followStair / another number of points) recreates the railing from its own settings (defNode / defSegment): customized single segments or nodes are not carried over.",
+                "items": { "type": "object" }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["railings"]
+    }
+            },{
+                "name": "GetRailingDetails",
+                "version": "1.7.3",
+                "description": "Returns the reference line of Railings with the absolute height of every node (and the raw polyZCoords / node elevations it is computed from), the base, the node and segment templates, every node and segment (height, offsets, slant), layer, ID and a CreateRailings item that rebuilds the line and heights.",
+                "inputScheme": {
+        "type": "object",
+        "properties": {
+            "elements": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": { "elementId": { "$ref": "#/ElementId" } },
+                    "additionalProperties": false,
+                    "required": ["elementId"]
+                }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["elements"]
+    },
+                "outputScheme": {
+        "type": "object",
+        "properties": {
+            "railings": {
+                "type": "array",
+                "description": "Per railing: floorIndex, storyLevel, bottomOffset, zCoordinate (base), linkToSettings, visibility, isAutoOnStoryVisibility, referenceLinePen, contourPen, nVertices / nNodes / nSegments, defSegment and defNode (the templates), layerIndex, id, coordinates (reference line), heights (nodeZCoordinates absolute, the raw polyZCoordinates and nodeElevations, zModel), nodes[] and segments[] (with elementId), createRequest (a CreateRailings item that rebuilds the line and heights); or an error.",
+                "items": { "type": "object" }
+            }
+        },
+        "additionalProperties": false,
+        "required": ["railings"]
     }
             },{
                 "name": "SetCurtainWallSystemDefaults",

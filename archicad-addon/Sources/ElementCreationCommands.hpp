@@ -189,6 +189,31 @@ public:
     virtual GS::Optional<GS::UniString> GetInputParametersSchema () const override;
     virtual GS::Optional<GS::ObjectState> SetTypeSpecificParameters (API_Element& element, API_ElementMemo& memo, const Stories& stories, const GS::ObjectState& parameters) const override;
     virtual GS::Optional<GS::ObjectState> ChangeAfterCreation (API_Element& element, const Stories& stories, const GS::ObjectState& parameters) const override;
+    virtual void AddCreationDetails (GS::ObjectState& createdElement, const API_Element& element, const GS::ObjectState& parameters) const override;
+};
+
+// Reference line (with the height of every node), base, templates, nodes and segments of a Railing,
+// and a CreateRailings item that rebuilds it - GetRailingDetails and GetDetailsOfElements.
+void AddRailingDetails (GS::ObjectState& details, const API_Element& railing, const Stories& stories);
+
+class ModifyRailingsCommand : public CommandBase
+{
+public:
+    ModifyRailingsCommand ();
+    virtual GS::String GetName () const override;
+    virtual GS::Optional<GS::UniString> GetInputParametersSchema () const override;
+    virtual GS::Optional<GS::UniString> GetRawResponseSchema () const override;
+    virtual GS::ObjectState Execute (const GS::ObjectState& parameters, GS::ProcessControl& processControl) const override;
+};
+
+class GetRailingDetailsCommand : public CommandBase
+{
+public:
+    GetRailingDetailsCommand ();
+    virtual GS::String GetName () const override;
+    virtual GS::Optional<GS::UniString> GetInputParametersSchema () const override;
+    virtual GS::Optional<GS::UniString> GetRawResponseSchema () const override;
+    virtual GS::ObjectState Execute (const GS::ObjectState& parameters, GS::ProcessControl& processControl) const override;
 };
 
 class CreateLabelsCommand : public CreateElementsCommandBase

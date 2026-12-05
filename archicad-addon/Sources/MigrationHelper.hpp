@@ -624,6 +624,15 @@ inline GSErrCode TAPIR_Element_SetCategoryValueDefault (const API_Elem_Head& ele
 #endif
 }
 
+inline GSErrCode TAPIR_Element_GetCategoryValue (const API_Guid& elemGuid, const API_ElemCategory& category, API_ElemCategoryValue& categoryValue)
+{
+#ifdef ServerMainVers_2700
+    return ACAPI_Category_GetCategoryValue (elemGuid, category, &categoryValue);
+#else
+    return ACAPI_Element_GetCategoryValue (elemGuid, category, &categoryValue);
+#endif
+}
+
 inline GSErrCode TAPIR_Element_SetCategoryValue (const API_Guid& elemGuid, const API_ElemCategoryValue& categoryValue)
 {
 #ifdef ServerMainVers_2700

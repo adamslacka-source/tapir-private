@@ -1444,6 +1444,11 @@ GS::ObjectState GetDetailsOfElementsCommand::Execute (const GS::ObjectState& par
                 typeSpecificDetails.Add ("zCoordinate", GetZPos (elem.header.floorInd, 0, stories));
             } break;
 
+            case API_RailingID: {
+                // Reference line with the height of every node, base, templates, nodes, segments.
+                AddRailingDetails (typeSpecificDetails, elem, stories);
+            } break;
+
             case API_CurtainWallID: {
                 typeSpecificDetails.Add ("height", elem.curtainWall.height);
                 typeSpecificDetails.Add ("angle", elem.curtainWall.angle);

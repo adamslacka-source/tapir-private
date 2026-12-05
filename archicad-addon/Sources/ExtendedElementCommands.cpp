@@ -14,13 +14,16 @@
 #include	"ACAPI/Element/Opening/OpeningDefault.hpp"
 #include	"ACAPI/Element/Opening/Opening.hpp"
 #include "Polygon2D.hpp"
+#include "StairRailingGeometry.hpp"
 #endif
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <map>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -5048,15 +5051,15 @@ GS::Optional<GS::UniString> ParseStairTurns (const GS::ObjectState& parameters, 
         }
         Int32 intValue = 0;
         if (os.Get ("winderStepsBackward", intValue)) {
-            if (intValue < 0 || intValue > 50) return GS::UniString ("turns: winderStepsBackward must be 0..50.");
+            if (intValue < 0 || intValue > static_cast<Int32> (StairMaxStepNum)) return GS::UniString ("turns: winderStepsBackward must be 0..400.");
             turn.winderStepsBackward = intValue;
         }
         if (os.Get ("winderStepsForward", intValue)) {
-            if (intValue < 0 || intValue > 50) return GS::UniString ("turns: winderStepsForward must be 0..50.");
+            if (intValue < 0 || intValue > static_cast<Int32> (StairMaxStepNum)) return GS::UniString ("turns: winderStepsForward must be 0..400.");
             turn.winderStepsForward = intValue;
         }
         if (os.Get ("dividedLandingStepNum", intValue)) {
-            if (intValue < 1 || intValue > 50) return GS::UniString ("turns: dividedLandingStepNum must be 1..50.");
+            if (intValue < 1 || intValue > static_cast<Int32> (StairMaxStepNum)) return GS::UniString ("turns: dividedLandingStepNum must be 1..400.");
             turn.dividedLandingStepNum = intValue;
         }
         if (auto err = GetOptionalStairEnum (os, "numOfWindersType", StairWinderNumTypeTable, turn.numOfWindersType); err.HasValue ()) return err;
@@ -5544,6 +5547,23 @@ GS::Optional<GS::UniString> CreateStairsCommand::GetInputParametersSchema () con
                             "type": "string",
                             "description": "Optional name of a favorite to base the new element on. Its settings are applied first, then the explicitly given fields override them."
                         },
+                        "layerIndex": {
+                            "type": "integer",
+                            "description": "Optional layer of the new stair (attribute index). Without it (and layerId) the layer of the favorite / tool defaults."
+                        },
+                        "layerId": {
+                            "$ref": "#/AttributeId",
+                            "description": "Optional layer of the new stair (attribute guid), instead of layerIndex."
+                        },
+                        "renovationStatus": {
+                            "type": "string",
+                            "enum": ["Existing", "New", "Demolished"],
+                            "description": "Optional renovation status of the new stair."
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "Optional element ID (the 'id' of GetDetailsOfElements), written after the create (ACAPI_Element_ChangeMemo)."
+                        },
                         "baseLinePoints": {
                             "type": "array",
                             "description": "2D coordinates defining the stair baseline polyline. Minimum 2 points for a straight stair, 3+ for L-shaped or U-shaped stairs. Consecutive points must be at least 5 cm apart.",
@@ -5640,8 +5660,8 @@ GS::Optional<GS::UniString> CreateStairsCommand::GetInputParametersSchema () con
                                 "riserGoingRatioMax": { "type": "number" },
                                 "riserPlusGoingMin": { "type": "number" },
                                 "riserPlusGoingMax": { "type": "number" },
-                                "stairPitchMin": { "type": "number", "description": "Angle; unit not documented (NEOVERENE)." },
-                                "stairPitchMax": { "type": "number", "description": "Angle; unit not documented (NEOVERENE)." }
+                                "stairPitchMin": { "type": "number", "description": "Angle in degrees (Archicad read back 20; the header does not document the unit)." },
+                                "stairPitchMax": { "type": "number", "description": "Angle in degrees (Archicad read back 20; the header does not document the unit)." }
                             },
                             "additionalProperties": false
                         },
@@ -5700,7 +5720,7 @@ GS::Optional<GS::UniString> CreateStairsCommand::GetInputParametersSchema () con
                         },
                         "stair": {
                             "type": "object",
-                            "description": "Optional. Any writable API_StairType member under its API name, nested as GetStairDetails returns it in 'stair' (rules, tread / riser / structure defaults per run / landing and side, fpdLayout / rcpdLayout, symbols, headroom, ...). Applied first; the other fields of this item override it. Unknown or read-only keys are an error. Coverage table: ADR-002 kap. 12."
+                            "description": "Optional. Any writable API_StairType member under its API name, nested as GetStairDetails returns it in 'stair' (rules, tread / riser / structure defaults per run / landing and side, fpdLayout / rcpdLayout, symbols, headroom, ...). Applied first; the other fields of this item override it. Unknown keys are an error; read-only keys (as GetStairDetails gives them) are skipped. Coverage table: docs/private/stair-field-map.md."
                         },
                         "floorPlanDisplay": )" + GS::UniString (StairFloorPlanDisplaySchema) + R"(,
                         "structureVisible": {
@@ -5905,9 +5925,10 @@ public:
     // read mode
     StairFieldMapper (GS::ObjectState& outIn, bool includeReadOnlyIn, GS::Array<GS::UniString>& errorsIn) :
         writing (false), in (nullptr), out (&outIn), includeReadOnly (includeReadOnlyIn), errors (errorsIn) {}
-    // write mode
-    StairFieldMapper (const GS::ObjectState& inIn, const GS::UniString& pathIn, GS::Array<GS::UniString>& errorsIn) :
-        writing (true), in (&inIn), out (nullptr), includeReadOnly (false), path (pathIn), errors (errorsIn) {}
+    // write mode; `ignoredIn` collects the read-only keys of the request (GetStairDetails gives them,
+    // so a request built from its output is accepted - they are skipped, not an error).
+    StairFieldMapper (const GS::ObjectState& inIn, const GS::UniString& pathIn, GS::Array<GS::UniString>& errorsIn, GS::Array<GS::UniString>* ignoredIn = nullptr) :
+        writing (true), in (&inIn), out (nullptr), includeReadOnly (false), path (pathIn), errors (errorsIn), ignored (ignoredIn) {}
 
     bool IsWriting () const { return writing; }
     bool IncludeReadOnly () const { return includeReadOnly; }
@@ -5928,12 +5949,25 @@ public:
         errors.Push (path + "." + name + ": " + message);
     }
 
+    // A read-only key in a write request: skipped and reported (not an error).
+    void Ignore (const char* name)
+    {
+        if (ignored != nullptr) ignored->Push (path + "." + name);
+    }
+
+    // The range is a sanity check for hand-written requests. A value equal to the current one is
+    // always accepted: what Get read from Archicad must go back unchanged (ModifyStairs 2026-12-05:
+    // stairPitchMinValue = 20 was refused by a -10..10 range and the recreate failed).
     void Num (const char* name, double& v, double minV = -1e6, double maxV = 1e6)
     {
         if (!writing) { out->Add (name, v); return; }
         if (!Has (name)) return;
         double d = 0.0;
-        if (!in->Get (name, d) || !std::isfinite (d) || d < minV || d > maxV) {
+        if (!in->Get (name, d) || !std::isfinite (d)) {
+            Error (name, "must be a finite number");
+            return;
+        }
+        if ((d < minV || d > maxV) && std::fabs (d - v) > 1e-9) {
             Error (name, GS::UniString::Printf ("must be a number in %g..%g", minV, maxV));
             return;
         }
@@ -5955,14 +5989,18 @@ public:
         if (!writing) { out->Add (name, static_cast<Int32> (v)); return; }
         if (!Has (name)) return;
         Int32 i = 0;
-        if (!in->Get (name, i) || i < minV || i > maxV) {
+        if (!in->Get (name, i)) {
+            Error (name, "must be an integer");
+            return;
+        }
+        if ((i < minV || i > maxV) && i != static_cast<Int32> (v)) {
             Error (name, GS::UniString::Printf ("must be an integer in %d..%d", minV, maxV));
             return;
         }
         v = static_cast<T> (i);
     }
 
-    void Pen (const char* name, short& v) { Int (name, v, 0, 255); }
+    void Pen (const char* name, short& v) { Int (name, v, -1, 255); }
 
     template <typename EnumT>
     void Enum (const char* name, EnumT& v, const std::initializer_list<std::pair<const char*, EnumT>>& table)
@@ -5971,6 +6009,12 @@ public:
         if (!Has (name)) return;
         GS::UniString s;
         EnumT parsed = v;
+        // Get writes a value missing from the table as "Unknown(N)" - accepted back as N.
+        Int32 rawValue = 0;
+        if (in->Get (name, s) && s.BeginsWith ("Unknown(") && std::sscanf (s.ToCStr ().Get (), "Unknown(%d)", &rawValue) == 1) {
+            v = static_cast<EnumT> (rawValue);
+            return;
+        }
         if (!in->Get (name, s) || !ParseStairEnum (s, table, parsed)) {
             GS::UniString allowed;
             for (const auto& e : table) { allowed += (allowed.IsEmpty () ? "" : ", "); allowed += e.first; }
@@ -6005,10 +6049,15 @@ public:
             Int32 i = 0;
             if (!a->Get ("index", i)) { Error (name, "needs attributeId or index"); return; }
             index = ACAPI_CreateAttributeIndex (i);
-            API_Attribute attr = {};
-            attr.header.typeID = type;
-            attr.header.index = index;
-            if (ACAPI_Attribute_Get (&attr) != NoError) { Error (name, GS::UniString::Printf ("no attribute of this type with index %d", i)); return; }
+            // Index 0 is how Archicad stores "no attribute / inherited" (live 2026-12-05: a monolith
+            // structure surfaceMaterial read back as 0, and writing it back was refused); the
+            // current index is what Get read. Both go back as they are.
+            if (i != 0 && index != v) {
+                API_Attribute attr = {};
+                attr.header.typeID = type;
+                attr.header.index = index;
+                if (ACAPI_Attribute_Get (&attr) != NoError) { Error (name, GS::UniString::Printf ("no attribute of this type with index %d", i)); return; }
+            }
         }
         v = index;
     }
@@ -6061,23 +6110,23 @@ public:
     void ReadOnlyGuid (const char* name, const API_Guid& v)
     {
         if (!writing) { if (includeReadOnly) out->Add (name, APIGuidToString (v)); return; }
-        if (Has (name)) Error (name, "is read-only");
+        if (Has (name)) Ignore (name);
     }
     template <typename T>
     void ReadOnlyInt (const char* name, const T& v)
     {
         if (!writing) { if (includeReadOnly) out->Add (name, static_cast<Int32> (v)); return; }
-        if (Has (name)) Error (name, "is read-only");
+        if (Has (name)) Ignore (name);
     }
     void ReadOnlyBool (const char* name, bool v)
     {
         if (!writing) { if (includeReadOnly) out->Add (name, v); return; }
-        if (Has (name)) Error (name, "is read-only");
+        if (Has (name)) Ignore (name);
     }
     void ReadOnlyCoord3D (const char* name, const API_Coord3D& c)
     {
         if (!writing) { if (includeReadOnly) out->Add (name, Create3DCoordinateObjectState (c)); return; }
-        if (Has (name)) Error (name, "is read-only");
+        if (Has (name)) Ignore (name);
     }
 
     template <typename F>
@@ -6093,7 +6142,7 @@ public:
         if (!Has (name)) return;
         const GS::ObjectState* sub = in->Get (name);
         if (sub == nullptr) { Error (name, "must be an object"); return; }
-        StairFieldMapper m (*sub, path + "." + name, errors);
+        StairFieldMapper m (*sub, path + "." + name, errors, ignored);
         f (m);
         m.Finish ();
     }
@@ -6116,6 +6165,7 @@ private:
     bool includeReadOnly;
     GS::UniString path;
     GS::Array<GS::UniString>& errors;
+    GS::Array<GS::UniString>* ignored = nullptr;
     GS::HashSet<GS::String> consumed;
 };
 
@@ -6145,12 +6195,14 @@ void MapStairRules (StairFieldMapper& m, API_StairRulesData& r)
     m.Num ("landingLengthMinValue", r.landingLengthMinValue, 0, StairLen);   m.Bool ("landingLengthMinApplied", r.landingLengthMinApplied);
     m.Num ("walkingLineOffsetMinValue", r.walkingLineOffsetMinValue, 0, StairLen); m.Bool ("walkingLineOffsetMinApplied", r.walkingLineOffsetMinApplied);
     m.Num ("winderTurnOffsetMinValue", r.winderTurnOffsetMinValue, 0, StairLen);   m.Bool ("winderTurnOffsetMinApplied", r.winderTurnOffsetMinApplied);
-    m.Num ("riserGoingRatioMinValue", r.riserGoingRatioMinValue, 0, 1000);   m.Bool ("riserGoingRatioMinApplied", r.riserGoingRatioMinApplied);
-    m.Num ("riserGoingRatioMaxValue", r.riserGoingRatioMaxValue, 0, 1000);   m.Bool ("riserGoingRatioMaxApplied", r.riserGoingRatioMaxApplied);
+    m.Num ("riserGoingRatioMinValue", r.riserGoingRatioMinValue, 0, 1e6);   m.Bool ("riserGoingRatioMinApplied", r.riserGoingRatioMinApplied);
+    m.Num ("riserGoingRatioMaxValue", r.riserGoingRatioMaxValue, 0, 1e6);   m.Bool ("riserGoingRatioMaxApplied", r.riserGoingRatioMaxApplied);
     m.Num ("riserPlusGoingMinValue", r.riserPlusGoingMinValue, 0, StairLen); m.Bool ("riserPlusGoingMinApplied", r.riserPlusGoingMinApplied);
     m.Num ("riserPlusGoingMaxValue", r.riserPlusGoingMaxValue, 0, StairLen); m.Bool ("riserPlusGoingMaxApplied", r.riserPlusGoingMaxApplied);
-    m.Num ("stairPitchMinValue", r.stairPitchMinValue, -10, 10);             m.Bool ("stairPitchMinApplied", r.stairPitchMinApplied);
-    m.Num ("stairPitchMaxValue", r.stairPitchMaxValue, -10, 10);             m.Bool ("stairPitchMaxApplied", r.stairPitchMaxApplied);
+    // Degrees: GetStairBaseLineData read stairPitchMin = 20 from Archicad (Eden, 2026-10-22), the
+    // header does not say the unit. The old -10..10 range refused it (ModifyStairs 2026-12-05).
+    m.Num ("stairPitchMinValue", r.stairPitchMinValue, 0, 90);               m.Bool ("stairPitchMinApplied", r.stairPitchMinApplied);
+    m.Num ("stairPitchMaxValue", r.stairPitchMaxValue, 0, 90);               m.Bool ("stairPitchMaxApplied", r.stairPitchMaxApplied);
 }
 
 void MapStairTread (StairFieldMapper& m, API_StairTreadType& t)
@@ -6159,7 +6211,7 @@ void MapStairTread (StairFieldMapper& m, API_StairTreadType& t)
     m.Bool ("visible", t.visible);
     m.Enum ("nosingType", t.nosingType, NosingTypeTable);
     m.Num ("nosingValue", t.nosingValue, -StairLen, StairLen);
-    m.Num ("nosingSlant", t.nosingSlant, -10, 10);
+    m.Num ("nosingSlant", t.nosingSlant, -360, 360);    // unit not documented (radians or degrees)
     m.Num ("offset", t.offset, -StairLen, StairLen);
     m.Num ("thickness", t.thickness, 0, StairLen);
     m.Num ("zOffset", t.zOffset, -StairLen, StairLen);
@@ -6168,7 +6220,7 @@ void MapStairTread (StairFieldMapper& m, API_StairTreadType& t)
     m.ReadOnlyInt ("sequenceNumber", t.sequenceNumber);
     m.ReadOnlyInt ("subElemId", t.subElemId);
     if (!m.IsWriting ()) m.ReadOnlyGuid ("guid", t.head.guid);
-    if (m.IsWriting () && m.Has ("role")) m.Error ("role", "is read-only");
+    if (m.IsWriting () && m.Has ("role")) m.Ignore ("role");
     else if (!m.IsWriting () && m.IncludeReadOnly ()) { API_StairPartRoleID role = t.role; m.Enum ("role", role, PartRoleTable); }
 }
 
@@ -6176,7 +6228,7 @@ void MapStairRiser (StairFieldMapper& m, API_StairRiserType& r)
 {
     m.Enum ("riserPosition", r.riserPosition, RiserPositionTable);
     m.Enum ("crossSect", r.crossSect, RiserCrossSectTable);
-    m.Num ("angle", r.angle, -10, 10);
+    m.Num ("angle", r.angle, -360, 360);                // unit not documented (radians or degrees)
     m.Num ("offset", r.offset, -StairLen, StairLen);
     m.Num ("thickness", r.thickness, 0, StairLen);
     m.Bool ("visible", r.visible);
@@ -6185,7 +6237,7 @@ void MapStairRiser (StairFieldMapper& m, API_StairRiserType& r)
     m.ReadOnlyInt ("sequenceNumber", r.sequenceNumber);
     m.ReadOnlyInt ("subElemId", r.subElemId);
     if (!m.IsWriting ()) m.ReadOnlyGuid ("guid", r.head.guid);
-    if (m.IsWriting () && m.Has ("role")) m.Error ("role", "is read-only");
+    if (m.IsWriting () && m.Has ("role")) m.Ignore ("role");
     else if (!m.IsWriting () && m.IncludeReadOnly ()) { API_StairPartRoleID role = r.role; m.Enum ("role", role, PartRoleTable); }
 }
 
@@ -6273,8 +6325,8 @@ void MapStairStructure (StairFieldMapper& m, API_StairStructureType& s)
             m.Enum ("side", side, StructureSideTable);
         }
     } else {
-        if (m.Has ("role")) m.Error ("role", "is read-only");
-        if (m.Has ("side")) m.Error ("side", "is read-only");
+        if (m.Has ("role")) m.Ignore ("role");
+        if (m.Has ("side")) m.Ignore ("side");
     }
 }
 
@@ -6293,15 +6345,15 @@ void MapStairLayout (StairFieldMapper& m, API_StairLayoutData& l)
     m.Bool ("showUpDownText", l.showUpDownText);
     m.Bool ("showDescription", l.showDescription);
     m.Bool ("showStructure", l.showStructure);
-    m.Num ("breakLineAngle", l.breakLineAngle, -10, 10);
-    m.Int ("breakLineAngleNumberOfGoings", l.breakLineAngleNumberOfGoings, 0, 1000);
+    m.Num ("breakLineAngle", l.breakLineAngle, -360, 360);    // unit not documented
+    m.Int ("breakLineAngleNumberOfGoings", l.breakLineAngleNumberOfGoings, -1, 100000);
     m.Enum ("breakLineAngleType", l.breakLineAngleType, BreakLineAngleTable);
     m.Num ("breakLineDistance", l.breakLineDistance, 0, StairLen);
     m.Enum ("breakLinePositionType", l.breakLinePositionType, BreakLinePositionTable);
     m.Num ("upperBreakLineCustomPosition", l.upperBreakLineCustomPosition, -StairLen, StairLen);
     m.Num ("lowerBreakLineCustomPosition", l.lowerBreakLineCustomPosition, -StairLen, StairLen);
-    m.Int ("upperBreakLineNthRiserPosition", l.upperBreakLineNthRiserPosition, 0, 1000);
-    m.Int ("lowerBreakLineNthRiserPosition", l.lowerBreakLineNthRiserPosition, 0, 1000);
+    m.Int ("upperBreakLineNthRiserPosition", l.upperBreakLineNthRiserPosition, -1, 100000);
+    m.Int ("lowerBreakLineNthRiserPosition", l.lowerBreakLineNthRiserPosition, -1, 100000);
     m.Bool ("overrideLineType", l.overrideLineType);
     m.Bool ("overridePen", l.overridePen);
     m.Pen ("pen", l.pen);
@@ -6432,7 +6484,7 @@ void MapStairType (StairFieldMapper& m, API_StairType& s)
             n.ReadOnlyCoord3D ("axisZ", API_Coord3D { s.basePlane.axisZ.x, s.basePlane.axisZ.y, s.basePlane.axisZ.z });
         });
     } else if (m.Has ("basePlane")) {
-        m.Error ("basePlane", "is read-only (use baseLinePoints / zCoordinate)");
+        m.Ignore ("basePlane");     // read-only: the position comes from baseLinePoints / zCoordinate
     }
     m.Bool ("uniformFinish", s.uniformFinish);
     m.Bool ("uniformMonolithAttributes", s.uniformMonolithAttributes);
@@ -6485,10 +6537,11 @@ void SetStairMaskForKeys (API_Element& mask, const GS::HashSet<GS::String>& keys
 }
 
 // Applies a "stair" request object; returns the errors (empty = OK) and the touched top-level keys.
-GS::Array<GS::UniString> WriteStairTypeRequest (API_StairType& stair, const GS::ObjectState& request, GS::HashSet<GS::String>* touched)
+GS::Array<GS::UniString> WriteStairTypeRequest (API_StairType& stair, const GS::ObjectState& request, GS::HashSet<GS::String>* touched,
+                                                GS::Array<GS::UniString>* ignoredReadOnly = nullptr)
 {
     GS::Array<GS::UniString> errors;
-    StairFieldMapper m (request, "stair", errors);
+    StairFieldMapper m (request, "stair", errors, ignoredReadOnly);
     MapStairType (m, stair);
     m.Finish ();
     if (touched != nullptr) {
@@ -6553,9 +6606,22 @@ void FillStairDefaultsFromSubelements (API_StairType& stair, const API_ElementMe
 
 // Deep comparison of the request with the read-back: the leaves of `request` that differ in
 // `actual` (numbers with a 1e-6 tolerance).
+// The read-only members of the stair settings (StairFieldMapper Ignore): skipped by the write, so
+// never "not kept".
+bool IsStairReadOnlyKey (const GS::String& key)
+{
+    static const char* const names[] = { "owner", "libId", "sequenceNumber", "subElemId", "guid", "role", "side", "isLanding",
+                                         "nFPDMarkers", "nRCPDMarkers", "treadNum", "basePlane" };
+    for (const char* name : names) {
+        if (key == name) return true;
+    }
+    return false;
+}
+
 void CollectNotKept (const GS::ObjectState& request, const GS::ObjectState& actual, const GS::UniString& path, GS::Array<GS::UniString>& notKept)
 {
     request.EnumerateFields ([&] (const GS::String& key) {
+        if (IsStairReadOnlyKey (key)) return;
         const GS::UniString p = path + "." + GS::UniString (key.ToCStr ());
         if (!actual.Contains (key)) { notKept.Push (p + " (not read back)"); return; }
         switch (request.GetType (key)) {
@@ -6609,6 +6675,18 @@ static GS::Optional<GS::ObjectState> ApplyStairElementParameters (API_Element& e
         const GS::Array<GS::UniString> errors = WriteStairTypeRequest (element.stair, *stairOs, nullptr);
         if (!errors.IsEmpty ()) {
             return CreateErrorResponse (APIERR_BADPARS, JoinStairErrors (errors));
+        }
+    }
+    {
+        // Header settings: the stair is created on the asked layer with the asked status (the
+        // ModifyStairs recreate passes the layer of the replaced stair here).
+        API_Element unusedMask = {};
+        bool unusedChanged = false;
+        if (auto err = ApplyLayerFields (element, unusedMask, parameters, unusedChanged); err.HasValue ()) {
+            return CreateErrorResponse (APIERR_BADPARS, err.Get ());
+        }
+        if (auto err = ApplyRenovationField (element, unusedMask, parameters, unusedChanged); err.HasValue ()) {
+            return CreateErrorResponse (APIERR_BADPARS, err.Get ());
         }
     }
 
@@ -6853,7 +6931,25 @@ GS::Optional<GS::ObjectState> CreateStairsCommand::SetTypeSpecificParameters (AP
     return {};
 }
 
+static GS::Optional<GS::ObjectState> ApplyStairTurnsAfterCreation (API_Element& element, const Stories& stories, const GS::ObjectState& parameters);
+
 GS::Optional<GS::ObjectState> CreateStairsCommand::ChangeAfterCreation (API_Element& element, const Stories& stories, const GS::ObjectState& parameters) const
+{
+    if (auto result = ApplyStairTurnsAfterCreation (element, stories, parameters); result.HasValue ()) {
+        return result;
+    }
+    GS::UniString id;
+    if (parameters.Get ("id", id)) {
+        if (auto err = SetElementInfoString (element.header.guid, id); err.HasValue ()) {
+            // The stair stays (it is complete); the caller sees the error of the ID only.
+            return CreateErrorResponse (APIERR_GENERAL, "The Stair was created (" + APIGuidToString (element.header.guid) + "), but its ID was not written: " + err.Get ());
+        }
+    }
+    return {};
+}
+
+// Turns and segments after the plain create (ADR-002): recreate from the edited read-back data.
+static GS::Optional<GS::ObjectState> ApplyStairTurnsAfterCreation (API_Element& element, const Stories& stories, const GS::ObjectState& parameters)
 {
     GS::Array<GS::ObjectState> baseLinePoints;
     parameters.Get ("baseLinePoints", baseLinePoints);
@@ -11649,15 +11745,25 @@ GS::Optional<GS::UniString> ModifyStairsCommand::GetInputParametersSchema () con
                     "type": "object",
                     "properties": {
                         "elementId": { "$ref": "#/ElementId" },
-                        "stair": { "type": "object", "description": "Any writable API_StairType member under its API name, nested as GetStairDetails returns it (see ADR-002 coverage table). Only the given fields change." },
-                        "baseLinePoints": { "type": "array", "items": { "$ref": "#/Coordinate2D" }, "minItems": 2, "description": "New baseline (global). Forces a recreate." },
-                        "zCoordinate": { "type": "number", "description": "New absolute base z. Forces a recreate." },
-                        "floorIndex": { "type": "integer", "description": "New home story (with zCoordinate). Forces a recreate." },
-                        "turns": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs (all inner points; missing ones keep the current turn). Forces a recreate." },
-                        "segments": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs. Forces a recreate." },
+                        "stair": { "type": "object", "description": "Any writable API_StairType member under its API name, nested as GetStairDetails returns it (coverage: docs/private/stair-field-map.md). Only the given fields change. Read-only keys (as GetStairDetails gives them) are skipped and listed in ignoredReadOnly." },
+                        "baseLinePoints": { "type": "array", "items": { "$ref": "#/Coordinate2D" }, "minItems": 2, "description": "New baseline (global). A pure translation of the current baseline (same count, same offset of every point) moves the stair in place; any other change recreates it. With the same number of points the current turns / segments are kept unless turns / segments are given." },
+                        "extendBaseLine": {
+                            "type": "object",
+                            "description": "Lengthens (positive) or shortens (negative) the first and / or last baseline edge along its direction, in meters - e.g. the end flight by 0.05. Applied to baseLinePoints when given, otherwise to the current baseline. Recreates the stair (turns and segments kept).",
+                            "properties": {
+                                "start": { "type": "number", "description": "Moves the first point backwards along the first edge." },
+                                "end": { "type": "number", "description": "Moves the last point forwards along the last edge." }
+                            },
+                            "additionalProperties": false
+                        },
+                        "moveBy": { "$ref": "#/Coordinate3D", "description": "Moves the stair by this vector (x, y, z in meters) in place (APIEdit_Drag, the settings stay). Combined with baseLinePoints / extendBaseLine it shifts the new baseline." },
+                        "zCoordinate": { "type": "number", "description": "New absolute base z. Alone (with or without moveBy / a translated baseline) the stair is moved in place; with floorIndex or a changed shape it is recreated." },
+                        "floorIndex": { "type": "integer", "description": "New home story (with zCoordinate). Recreates the stair." },
+                        "turns": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs (all inner points; missing ones keep what Archicad derives). Recreates the stair." },
+                        "segments": { "type": "array", "items": { "type": "object" }, "description": "As in CreateStairs. Recreates the stair." },
                         "subelements": {
                             "type": "object",
-                            "description": "Experimental (NOT verified live): fields of single placed subelements, by their index in GetStairDetails.subelements, changed through the stair memo (APIMemoMask_StairTread / Riser / Structure).",
+                            "description": "Experimental (NOT verified live): fields of single placed subelements, by their index in GetStairDetails.subelements, changed through the stair memo (APIMemoMask_StairTread / Riser / Structure). Only when the stair is not recreated.",
                             "properties": {
                                 "treads": { "type": "array", "items": { "type": "object" } },
                                 "risers": { "type": "array", "items": { "type": "object" } },
@@ -11665,8 +11771,8 @@ GS::Optional<GS::UniString> ModifyStairsCommand::GetInputParametersSchema () con
                             },
                             "additionalProperties": false
                         },
-                        "forceRecreate": { "type": "boolean", "description": "Recreate instead of ACAPI_Element_Change." },
-                        "recreateIfChangeFails": { "type": "boolean", "description": "Default true: when ACAPI_Element_Change refuses the change, the stair is recreated (new GUID, same position)." }
+                        "forceRecreate": { "type": "boolean", "description": "Recreate instead of changing the stair in place." },
+                        "recreateIfChangeFails": { "type": "boolean", "description": "Default true: when the in-place change is refused or not kept, the stair is recreated (new GUID, same position, the identity carried over)." }
                     },
                     "additionalProperties": false,
                     "required": ["elementId"]
@@ -11685,7 +11791,7 @@ GS::Optional<GS::UniString> ModifyStairsCommand::GetRawResponseSchema () const
         "properties": {
             "stairs": {
                 "type": "array",
-                "description": "Per stair: elementId (new one after a recreate), previousElementId, method ('change' | 'recreate'), changeError (why Change was not used), notKept (requested fields Archicad did not keep, from the read-back); or an error.",
+                "description": "Per stair: status 'modifiedInPlace' (guidChanged tells whether Archicad gave it a new GUID), 'recreated' (new elementId, the replaced one in previousElementId), 'unchanged' (nothing asked) or 'failed' (then 'error' {code, message} at the item level, originalExists / originalUnchanged / differencesFromBefore from a read-back of the stair); method ('changeParameters' | 'change' | 'move' | 'changeParameters+move' | 'recreate' | 'none'), changeError (why the in-place change was not used), notKept (requested settings Archicad did not keep), ignoredReadOnly (read-only keys of the request), verification (position and height read back), identityWarnings (layer, ID, classification, properties not carried over), railings (railings next to a recreated stair with status kept / deleted; the API has no railing-to-stair association, so whether a kept railing still follows the stair is unknown), warnings.",
                 "items": { "type": "object" }
             }
         },
@@ -11700,6 +11806,13 @@ static void AddObjectList (GS::ObjectState& os, const char* name, const GS::Arra
     for (const GS::ObjectState& i : items) list (i);
 }
 
+static void AddStringList (GS::ObjectState& os, const char* name, const GS::Array<GS::UniString>& items)
+{
+    if (items.IsEmpty ()) return;
+    const auto& list = os.AddList<GS::UniString> (name);
+    for (const GS::UniString& i : items) list (i);
+}
+
 template <typename T, typename F>
 static GS::Optional<GS::UniString> ApplyStairSubelementRequests (T* items, GSSize count, const GS::Array<GS::ObjectState>& requests, const char* what, F&& map)
 {
@@ -11709,7 +11822,8 @@ static GS::Optional<GS::UniString> ApplyStairSubelementRequests (T* items, GSSiz
             return GS::UniString::Printf ("subelements.%s: index missing or out of range (0..%d)", what, (int) count - 1);
         }
         GS::Array<GS::UniString> errors;
-        StairFieldMapper m (r, GS::UniString::Printf ("subelements.%s[%d]", what, index), errors);
+        GS::Array<GS::UniString> ignored;
+        StairFieldMapper m (r, GS::UniString::Printf ("subelements.%s[%d]", what, index), errors, &ignored);
         m.Has ("index");
         map (m, items[index]);
         m.Finish ();
@@ -11718,6 +11832,163 @@ static GS::Optional<GS::UniString> ApplyStairSubelementRequests (T* items, GSSiz
         }
     }
     return {};
+}
+
+// The baseline of a placed stair in project coordinates (1-based memo coords -> 0-based list).
+static GS::Array<API_Coord> GetStairGlobalBaseLine (const API_Element& element, const API_ElementMemo& memo)
+{
+    GS::Array<API_Coord> points;
+    const API_StairPolylineData& line = memo.stairBaseLine;
+    if (line.coords == nullptr) return points;
+    const GSSize handleCount = BMGetHandleSize (reinterpret_cast<GSConstHandle> (line.coords)) / static_cast<GSSize> (sizeof (API_Coord));
+    for (Int32 k = 1; k <= line.polygon.nCoords && k < handleCount; ++k) {
+        points.Push (StairLocalToGlobal (element.stair.basePlane, (*line.coords)[k]));
+    }
+    return points;
+}
+
+// The 2D box of a stair (baseline and both boundaries, project coordinates).
+static void GetStairBox2D (const API_Element& element, const API_ElementMemo& memo, API_Box& box)
+{
+    box.xMin = box.yMin = 1e30;
+    box.xMax = box.yMax = -1e30;
+    const auto add = [&] (const API_Coord& c) {
+        box.xMin = std::min (box.xMin, c.x); box.xMax = std::max (box.xMax, c.x);
+        box.yMin = std::min (box.yMin, c.y); box.yMax = std::max (box.yMax, c.y);
+    };
+    for (const API_Coord& c : GetStairGlobalBaseLine (element, memo)) add (c);
+    for (int side = 0; side < 2; ++side) {
+        const API_StairBoundaryData& b = memo.stairBoundary[side];
+        if (b.coords == nullptr) continue;
+        const GSSize handleCount = BMGetHandleSize (reinterpret_cast<GSConstHandle> (b.coords)) / static_cast<GSSize> (sizeof (API_Coord));
+        for (Int32 k = 1; k <= b.polygon.nCoords && k < handleCount; ++k) {
+            add (StairLocalToGlobal (element.stair.basePlane, (*b.coords)[k]));
+        }
+    }
+}
+
+// Railings whose reference line runs within 0.5 m of the stair's 2D box on its home story, and the
+// railings ACAPI_Grouping_GetConnectedElements gives for the stair (not documented for a stair -
+// tried, its error ignored). The API has no railing-to-stair association field; these are the
+// railings a recreate may affect.
+static GS::Array<API_Guid> CollectRailingsNearStair (const API_Element& element, const API_ElementMemo& memo)
+{
+    GS::Array<API_Guid> result;
+    API_Box box = {};
+    GetStairBox2D (element, memo, box);
+    if (box.xMin > box.xMax) return result;
+    constexpr double Margin = 0.5;
+    GS::Array<API_Guid> railings;
+    if (ACAPI_Element_GetElemList (API_RailingID, &railings) != NoError) return result;
+    for (const API_Guid& guid : railings) {
+        API_Element railing = {};
+        railing.header.guid = guid;
+        if (ACAPI_Element_Get (&railing) != NoError || railing.header.floorInd != element.header.floorInd) continue;
+        API_ElementMemo railingMemo = {};
+        const GS::OnExit railingGuard ([&railingMemo] () { ACAPI_DisposeElemMemoHdls (&railingMemo); });
+        if (ACAPI_Element_GetMemo (guid, &railingMemo, APIMemoMask_Polygon) != NoError || railingMemo.coords == nullptr) continue;
+        const GSSize n = BMGetHandleSize (reinterpret_cast<GSConstHandle> (railingMemo.coords)) / static_cast<GSSize> (sizeof (API_Coord));
+        bool isNear = false;
+        for (GSSize k = 1; k < n && !isNear; ++k) {
+            const API_Coord& c = (*railingMemo.coords)[k];
+            isNear = c.x >= box.xMin - Margin && c.x <= box.xMax + Margin && c.y >= box.yMin - Margin && c.y <= box.yMax + Margin;
+        }
+        if (isNear) result.Push (guid);
+    }
+    GS::Array<API_Guid> connected;
+    if (ACAPI_Grouping_GetConnectedElements (element.header.guid, API_RailingID, &connected) == NoError) {
+        for (const API_Guid& guid : connected) {
+            if (!result.Contains (guid)) result.Push (guid);
+        }
+    }
+    return result;
+}
+
+// Moves the stair in place (APIEdit_Drag); `guid` gets the GUID Archicad answers with.
+static GSErrCode DragStair (API_Guid& guid, double dx, double dy, double dz)
+{
+    GS::Array<API_Neig> toEdit = { API_Neig (guid) };
+    API_EditPars editPars = {};
+    editPars.typeID = APIEdit_Drag;
+    editPars.endC.x = dx;
+    editPars.endC.y = dy;
+    editPars.endC.z = dz;
+    editPars.withDelete = true;
+    const GSErrCode err = ACAPI_Element_Edit (&toEdit, editPars);
+    if (err == NoError && !toEdit.IsEmpty () && toEdit[0].guid != APINULLGuid) {
+        guid = toEdit[0].guid;
+    }
+    return err;
+}
+
+// Position of a placed stair against the asked one: first baseline point and absolute base z.
+static GS::ObjectState VerifyStairPosition (const API_Guid& guid, const API_Coord& askedFirst, double askedZ, double& offXY, double& offZ)
+{
+    GS::ObjectState v;
+    offXY = 0.0;
+    offZ = 0.0;
+    API_Element placed = {};
+    placed.header.guid = guid;
+    API_Coord first = {};
+    if (ACAPI_Element_Get (&placed) != NoError || !GetStairFirstPointGlobal (guid, first)) {
+        v.Add ("readBack", false);
+        offXY = 1e9;
+        return v;
+    }
+    offXY = std::hypot (first.x - askedFirst.x, first.y - askedFirst.y);
+    offZ = StairAbsoluteBaseZ (placed) - askedZ;
+    v.Add ("firstPoint", Create2DCoordinateObjectState (first));
+    v.Add ("firstPointOffset", offXY);
+    v.Add ("zCoordinate", StairAbsoluteBaseZ (placed));
+    v.Add ("zOffset", offZ);
+    v.Add ("totalHeight", placed.stair.totalHeight);
+    v.Add ("stepNum", static_cast<Int32> (placed.stair.stepNum));
+    v.Add ("riserHeight", placed.stair.riserHeight);
+    return v;
+}
+
+// The settings and position of the stair as they are now (defaults filled from the subelements),
+// to tell whether a failed attempt left the stair as it was.
+static GS::Optional<GS::ObjectState> ReadStairSettingsNow (const API_Guid& guid)
+{
+    API_Element now = {};
+    now.header.guid = guid;
+    API_ElementMemo nowMemo = {};
+    const GS::OnExit nowGuard ([&nowMemo] () { ACAPI_DisposeElemMemoHdls (&nowMemo); });
+    if (ACAPI_Element_Get (&now) != NoError || ACAPI_Element_GetMemo (guid, &nowMemo, APIMemoMask_All) != NoError) {
+        return {};
+    }
+    FillStairDefaultsFromSubelements (now.stair, nowMemo);
+    GS::ObjectState os = ReadStairType (now.stair, false);
+    os.Add ("zCoordinate", StairAbsoluteBaseZ (now));
+    os.Add ("layerIndex", GetAttributeIndex (now.header.layer));
+    GS::ObjectState points;
+    Int32 k = 0;
+    for (const API_Coord& c : GetStairGlobalBaseLine (now, nowMemo)) {
+        const std::string key = "p" + std::to_string (k++);
+        points.Add (GS::String (key.c_str ()), Create2DCoordinateObjectState (c));
+    }
+    os.Add ("baseLinePoints", points);
+    return os;
+}
+
+static GS::ObjectState CreateStairFailure (GSErrCode code, const GS::UniString& message, const API_Guid& originalGuid, const GS::Optional<GS::ObjectState>& settingsBefore)
+{
+    GS::ObjectState failure = CreateErrorResponse (code, message);
+    failure.Add ("status", GS::UniString ("failed"));
+    failure.Add ("previousElementId", CreateGuidObjectState (originalGuid));
+    // Whether the stair is as it was: its settings and position read again and compared.
+    bool unchanged = false;
+    const GS::Optional<GS::ObjectState> now = ReadStairSettingsNow (originalGuid);
+    if (now.HasValue () && settingsBefore.HasValue ()) {
+        GS::Array<GS::UniString> differences;
+        CollectNotKept (settingsBefore.Get (), now.Get (), "stair", differences);
+        unchanged = differences.IsEmpty ();
+        AddStringList (failure, "differencesFromBefore", differences);
+    }
+    failure.Add ("originalExists", now.HasValue ());
+    failure.Add ("originalUnchanged", unchanged);
+    return failure;
 }
 
 GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters, GS::ProcessControl& processControl) const
@@ -11740,153 +12011,259 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
         const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
         err = ACAPI_Element_GetMemo (element.header.guid, &memo, APIMemoMask_All);
         if (err != NoError) { results (CreateErrorResponse (err, "Failed to get element memo")); continue; }
+        const API_Guid originalGuid = element.header.guid;
+        const GS::Optional<GS::ObjectState> settingsBefore = ReadStairSettingsNow (originalGuid);
 
         // The settings to write: placed values (defaults filled from the subelements) + the request.
         API_Element work = element;
         FillStairDefaultsFromSubelements (work.stair, memo);
         const GS::ObjectState* stairRequest = item.Get ("stair");
         GS::HashSet<GS::String> touched;
+        GS::Array<GS::UniString> ignoredReadOnly;
         if (stairRequest != nullptr) {
-            const GS::Array<GS::UniString> errors = WriteStairTypeRequest (work.stair, *stairRequest, &touched);
-            if (!errors.IsEmpty ()) { results (CreateErrorResponse (APIERR_BADPARS, JoinStairErrors (errors))); continue; }
+            const GS::Array<GS::UniString> errors = WriteStairTypeRequest (work.stair, *stairRequest, &touched, &ignoredReadOnly);
+            if (!errors.IsEmpty ()) { results (CreateStairFailure (APIERR_BADPARS, JoinStairErrors (errors), originalGuid, settingsBefore)); continue; }
         }
 
         bool forceRecreate = false;
         item.Get ("forceRecreate", forceRecreate);
         bool recreateIfChangeFails = true;
         item.Get ("recreateIfChangeFails", recreateIfChangeFails);
-        const bool geometry = item.Contains ("baseLinePoints") || item.Contains ("zCoordinate") || item.Contains ("floorIndex") || item.Contains ("turns") || item.Contains ("segments");
+
+        // ---- The asked position and shape --------------------------------------------------------
+        const GS::Array<API_Coord> currentPoints = GetStairGlobalBaseLine (element, memo);
+        const double currentZ = StairAbsoluteBaseZ (element);
+        GS::Array<API_Coord> askedPoints = currentPoints;
+        {
+            GS::Array<GS::ObjectState> list;
+            if (item.Get ("baseLinePoints", list)) {
+                askedPoints.Clear ();
+                for (const GS::ObjectState& p : list) askedPoints.Push (Get2DCoordinateFromObjectState (p));
+            }
+        }
+        double askedZ = currentZ;
+        item.Get ("zCoordinate", askedZ);
+        GS::UniString inputError;
+        if (askedPoints.GetSize () < 2) inputError = "The stair has no baseline to change.";
+        if (const GS::ObjectState* ext = item.Get ("extendBaseLine"); ext != nullptr && inputError.IsEmpty ()) {
+            double start = 0.0, end = 0.0;
+            ext->Get ("start", start);
+            ext->Get ("end", end);
+            std::vector<StairRailingGeometry::P2> pts;
+            for (const API_Coord& c : askedPoints) pts.push_back ({ c.x, c.y });
+            std::string extendError;
+            if (!std::isfinite (start) || !std::isfinite (end)) {
+                inputError = "extendBaseLine values must be finite.";
+            } else if (!StairRailingGeometry::ExtendPolyline (pts, start, end, StairMinEdgeLength, extendError)) {
+                inputError = GS::UniString (extendError.c_str ());
+            } else {
+                for (UIndex i = 0; i < askedPoints.GetSize (); ++i) askedPoints[i] = API_Coord { pts[i].x, pts[i].y };
+            }
+        }
+        if (const GS::ObjectState* move = item.Get ("moveBy"); move != nullptr && inputError.IsEmpty ()) {
+            const API_Coord3D d = Get3DCoordinateFromObjectState (*move);
+            if (!std::isfinite (d.x) || !std::isfinite (d.y) || !std::isfinite (d.z)) {
+                inputError = "moveBy must be finite.";
+            } else {
+                for (API_Coord& c : askedPoints) { c.x += d.x; c.y += d.y; }
+                askedZ += d.z;
+            }
+        }
+        if (!inputError.IsEmpty ()) { results (CreateStairFailure (APIERR_BADPARS, inputError, originalGuid, settingsBefore)); continue; }
+
+        // A translation of the current baseline (every point by the same vector) moves in place.
+        constexpr double PosTol = 0.0005;
+        double dx = 0.0, dy = 0.0;
+        bool sameShape = false;
+        {
+            std::vector<StairRailingGeometry::P2> cur, ask;
+            for (const API_Coord& c : currentPoints) cur.push_back ({ c.x, c.y });
+            for (const API_Coord& c : askedPoints) ask.push_back ({ c.x, c.y });
+            sameShape = StairRailingGeometry::IsTranslation (cur, ask, PosTol, dx, dy);
+        }
+        const double dz = askedZ - currentZ;
+        const bool moves = sameShape && (std::hypot (dx, dy) > PosTol || std::fabs (dz) > PosTol);
+        const bool shapeChange = !sameShape || item.Contains ("floorIndex") || item.Contains ("turns") || item.Contains ("segments");
 
         GS::ObjectState result;
-        result.Add ("previousElementId", CreateGuidObjectState (element.header.guid));
-        API_Guid finalGuid = element.header.guid;
-        API_Guid currentGuid = element.header.guid;   // the stair to delete after a recreate
+        result.Add ("previousElementId", CreateGuidObjectState (originalGuid));
+        API_Guid finalGuid = originalGuid;
         GS::UniString changeError;
-        bool done = false;
+        GS::Array<GS::UniString> warnings;
+        bool needRecreate = shapeChange || forceRecreate;
+        bool done = !needRecreate;
+        GS::UniString method ("none");
 
-        if (!geometry && !forceRecreate) {
-            if (!touched.IsEmpty ()) {
-                API_Element mask = {};
-                ACAPI_ELEMENT_MASK_CLEAR (mask);
-                SetStairMaskForKeys (mask, touched);
-                // Live 2026-10-22: ACAPI_Element_Change with a fpdLayout mask answered NoError and
-                // changed nothing. So: ACAPI_Element_ChangeParameters (settings only, keeps the GUID),
-                // read back; if the request is not kept, ACAPI_Element_Change, read back; if still
-                // not kept, the recreate below (recreateIfChangeFails).
-                const auto notKeptOf = [&] (const API_Guid& guid) {
-                    GS::Array<GS::UniString> notKeptList;
-                    API_Element rb = {};
-                    rb.header.guid = guid;
-                    API_ElementMemo rbMemo = {};
-                    const GS::OnExit rbGuard ([&rbMemo] () { ACAPI_DisposeElemMemoHdls (&rbMemo); });
-                    if (ACAPI_Element_Get (&rb) != NoError || ACAPI_Element_GetMemo (guid, &rbMemo, APIMemoMask_All) != NoError) {
-                        notKeptList.Push ("stair (read-back failed)");
-                        return notKeptList;
-                    }
-                    FillStairDefaultsFromSubelements (rb.stair, rbMemo);
-                    CollectNotKept (*stairRequest, ReadStairType (rb.stair, false), "stair", notKeptList);
+        // ---- In place: the settings, then the move -------------------------------------------------
+        if (!needRecreate && !touched.IsEmpty ()) {
+            API_Element mask = {};
+            ACAPI_ELEMENT_MASK_CLEAR (mask);
+            SetStairMaskForKeys (mask, touched);
+            const auto notKeptOf = [&] (const API_Guid& guid) {
+                GS::Array<GS::UniString> notKeptList;
+                API_Element rb = {};
+                rb.header.guid = guid;
+                API_ElementMemo rbMemo = {};
+                const GS::OnExit rbGuard ([&rbMemo] () { ACAPI_DisposeElemMemoHdls (&rbMemo); });
+                if (ACAPI_Element_Get (&rb) != NoError || ACAPI_Element_GetMemo (guid, &rbMemo, APIMemoMask_All) != NoError) {
+                    notKeptList.Push ("stair (read-back failed)");
                     return notKeptList;
-                };
-                GSErrCode paramErr = NoError;
-                ACAPI_CallUndoableCommand ("Modify Stair", [&] () -> GSErrCode {
-                    GS::Array<API_Guid> guids;
-                    guids.Push (element.header.guid);
-                    paramErr = ACAPI_Element_ChangeParameters (guids, &work, nullptr, &mask);
-                    return paramErr;
-                });
-                GS::Array<GS::UniString> notKeptNow = paramErr == NoError ? notKeptOf (element.header.guid) : GS::Array<GS::UniString> ();
-                if (paramErr == NoError && notKeptNow.IsEmpty ()) {
-                    done = true;
-                    result.Add ("method", GS::UniString ("changeParameters"));
-                } else {
-                    changeError = paramErr != NoError
-                        ? GS::UniString::Printf ("ACAPI_Element_ChangeParameters failed (%d)", (int) paramErr)
-                        : "ACAPI_Element_ChangeParameters did not keep: " + JoinStairErrors (notKeptNow);
-                    API_Element changed = work;
-                    GSErrCode changeErr = NoError;
-                    ACAPI_CallUndoableCommand ("Modify Stair", [&] () -> GSErrCode {
-                        changeErr = ACAPI_Element_Change (&changed, &mask, nullptr, 0, true);
-                        return changeErr;
-                    });
-                    if (changeErr == NoError) {
-                        currentGuid = changed.header.guid;
-                        notKeptNow = notKeptOf (currentGuid);
-                        if (notKeptNow.IsEmpty ()) {
-                            finalGuid = currentGuid;
-                            done = true;
-                            result.Add ("method", GS::UniString ("change"));
-                        } else {
-                            changeError += "; ACAPI_Element_Change did not keep: " + JoinStairErrors (notKeptNow);
-                        }
-                    } else {
-                        changeError += GS::UniString::Printf ("; ACAPI_Element_Change failed (%d)", (int) changeErr);
-                    }
                 }
-            } else {
+                FillStairDefaultsFromSubelements (rb.stair, rbMemo);
+                CollectNotKept (*stairRequest, ReadStairType (rb.stair, false), "stair", notKeptList);
+                return notKeptList;
+            };
+            // Live 2026-10-22: ACAPI_Element_Change with a fpdLayout mask answered NoError and
+            // changed nothing. So ChangeParameters first (keeps the GUID), read back inside the same
+            // undo step; when not kept the step returns APIERR_CANCEL so that Archicad drops it
+            // (NOT verified live - the failure report reads the stair again and says whether it is
+            // unchanged), then ACAPI_Element_Change the same way, then the recreate.
+            GS::Array<GS::UniString> notKeptNow;
+            GSErrCode paramErr = NoError;
+            ACAPI_CallUndoableCommand ("Modify Stair", [&] () -> GSErrCode {
+                GS::Array<API_Guid> guids;
+                guids.Push (originalGuid);
+                paramErr = ACAPI_Element_ChangeParameters (guids, &work, nullptr, &mask);
+                if (paramErr != NoError) return paramErr;
+                notKeptNow = notKeptOf (originalGuid);
+                return notKeptNow.IsEmpty () ? NoError : APIERR_CANCEL;
+            });
+            if (paramErr == NoError && notKeptNow.IsEmpty ()) {
                 done = true;
-                result.Add ("method", GS::UniString ("none"));
-            }
-            // Single subelements (experimental): through the stair memo.
-            if (done && item.Contains ("subelements")) {
-                const GS::ObjectState* sub = item.Get ("subelements");
-                API_ElementMemo subMemo = {};
-                const GS::OnExit subGuard ([&subMemo] () { ACAPI_DisposeElemMemoHdls (&subMemo); });
-                const UInt64 subMask = APIMemoMask_StairTread | APIMemoMask_StairRiser | APIMemoMask_StairStructure;
-                err = ACAPI_Element_GetMemo (finalGuid, &subMemo, subMask);
-                GS::Optional<GS::UniString> subErr;
-                GS::Array<GS::ObjectState> list;
-                if (err != NoError) subErr = GS::UniString::Printf ("reading the subelements failed (%d)", (int) err);
-                if (!subErr.HasValue () && sub->Get ("treads", list)) subErr = ApplyStairSubelementRequests (subMemo.stairTreads, StairPtrCount (subMemo.stairTreads), list, "treads", [] (StairFieldMapper& m, API_StairTreadType& t) { MapStairTread (m, t); });
-                list.Clear ();
-                if (!subErr.HasValue () && sub->Get ("risers", list)) subErr = ApplyStairSubelementRequests (subMemo.stairRisers, StairPtrCount (subMemo.stairRisers), list, "risers", [] (StairFieldMapper& m, API_StairRiserType& r) { MapStairRiser (m, r); });
-                list.Clear ();
-                if (!subErr.HasValue () && sub->Get ("structures", list)) subErr = ApplyStairSubelementRequests (subMemo.stairStructures, StairPtrCount (subMemo.stairStructures), list, "structures", [] (StairFieldMapper& m, API_StairStructureType& s) { MapStairStructure (m, s); });
-                if (subErr.HasValue ()) {
-                    result.Add ("subelementsError", subErr.Get ());
+                method = "changeParameters";
+            } else {
+                changeError = paramErr != NoError
+                    ? GS::UniString::Printf ("ACAPI_Element_ChangeParameters failed (%d)", (int) paramErr)
+                    : "ACAPI_Element_ChangeParameters did not keep: " + JoinStairErrors (notKeptNow);
+                API_Element changed = work;
+                GSErrCode changeErr = NoError;
+                notKeptNow.Clear ();
+                ACAPI_CallUndoableCommand ("Modify Stair", [&] () -> GSErrCode {
+                    changeErr = ACAPI_Element_Change (&changed, &mask, nullptr, 0, true);
+                    if (changeErr != NoError) return changeErr;
+                    notKeptNow = notKeptOf (changed.header.guid);
+                    return notKeptNow.IsEmpty () ? NoError : APIERR_CANCEL;
+                });
+                if (changeErr == NoError && notKeptNow.IsEmpty ()) {
+                    finalGuid = changed.header.guid;
+                    done = true;
+                    method = "change";
                 } else {
-                    API_Element current = {};
-                    current.header.guid = finalGuid;
-                    API_Element mask = {};
-                    ACAPI_ELEMENT_MASK_CLEAR (mask);
-                    GSErrCode subChangeErr = ACAPI_Element_Get (&current);
-                    if (subChangeErr == NoError) {
-                        ACAPI_CallUndoableCommand ("Modify Stair Subelements", [&] () -> GSErrCode {
-                            subChangeErr = ACAPI_Element_Change (&current, &mask, &subMemo, subMask, true);
-                            return subChangeErr;
-                        });
-                    }
-                    if (subChangeErr != NoError) {
-                        result.Add ("subelementsError", GS::UniString::Printf ("ACAPI_Element_Change with the subelement memo failed (%d)", (int) subChangeErr));
-                    } else {
-                        finalGuid = current.header.guid;
-                    }
+                    changeError += changeErr != NoError
+                        ? GS::UniString::Printf ("; ACAPI_Element_Change failed (%d)", (int) changeErr)
+                        : "; ACAPI_Element_Change did not keep: " + JoinStairErrors (notKeptNow);
+                    done = false;
+                    needRecreate = true;
                 }
             }
         }
 
-        if (!done && (geometry || forceRecreate || recreateIfChangeFails)) {
+        if (!needRecreate && moves) {
+            GSErrCode moveErr = NoError;
+            double offXY = 0.0, offZ = 0.0;
+            API_Guid movedGuid = finalGuid;
+            GS::ObjectState verification;
+            ACAPI_CallUndoableCommand ("Move Stair", [&] () -> GSErrCode {
+                moveErr = DragStair (movedGuid, dx, dy, dz);
+                if (moveErr != NoError) return moveErr;
+                verification = VerifyStairPosition (movedGuid, askedPoints[0], askedZ, offXY, offZ);
+                return offXY <= PosTol && std::fabs (offZ) <= PosTol ? NoError : APIERR_CANCEL;
+            });
+            if (moveErr == NoError && offXY <= PosTol && std::fabs (offZ) <= PosTol) {
+                finalGuid = movedGuid;
+                method = method == "none" ? GS::UniString ("move") : method + "+move";
+                result.Add ("verification", verification);
+            } else {
+                changeError += (changeError.IsEmpty () ? GS::UniString () : GS::UniString ("; ")) + (moveErr != NoError
+                    ? GS::UniString::Printf ("moving the stair (APIEdit_Drag) failed (%d)", (int) moveErr)
+                    : GS::UniString::Printf ("the moved stair was %.4f m / %.4f m (z) off", offXY, offZ));
+                done = false;
+                needRecreate = true;
+            }
+        }
+
+        // Single subelements (experimental): through the stair memo, only without a recreate.
+        if (done && item.Contains ("subelements")) {
+            const GS::ObjectState* sub = item.Get ("subelements");
+            API_ElementMemo subMemo = {};
+            const GS::OnExit subGuard ([&subMemo] () { ACAPI_DisposeElemMemoHdls (&subMemo); });
+            const UInt64 subMask = APIMemoMask_StairTread | APIMemoMask_StairRiser | APIMemoMask_StairStructure;
+            err = ACAPI_Element_GetMemo (finalGuid, &subMemo, subMask);
+            GS::Optional<GS::UniString> subErr;
+            GS::Array<GS::ObjectState> list;
+            if (err != NoError) subErr = GS::UniString::Printf ("reading the subelements failed (%d)", (int) err);
+            if (!subErr.HasValue () && sub->Get ("treads", list)) subErr = ApplyStairSubelementRequests (subMemo.stairTreads, StairPtrCount (subMemo.stairTreads), list, "treads", [] (StairFieldMapper& m, API_StairTreadType& t) { MapStairTread (m, t); });
+            list.Clear ();
+            if (!subErr.HasValue () && sub->Get ("risers", list)) subErr = ApplyStairSubelementRequests (subMemo.stairRisers, StairPtrCount (subMemo.stairRisers), list, "risers", [] (StairFieldMapper& m, API_StairRiserType& r) { MapStairRiser (m, r); });
+            list.Clear ();
+            if (!subErr.HasValue () && sub->Get ("structures", list)) subErr = ApplyStairSubelementRequests (subMemo.stairStructures, StairPtrCount (subMemo.stairStructures), list, "structures", [] (StairFieldMapper& m, API_StairStructureType& s) { MapStairStructure (m, s); });
+            if (subErr.HasValue ()) {
+                result.Add ("subelementsError", subErr.Get ());
+            } else {
+                API_Element current = {};
+                current.header.guid = finalGuid;
+                API_Element mask = {};
+                ACAPI_ELEMENT_MASK_CLEAR (mask);
+                GSErrCode subChangeErr = ACAPI_Element_Get (&current);
+                if (subChangeErr == NoError) {
+                    ACAPI_CallUndoableCommand ("Modify Stair Subelements", [&] () -> GSErrCode {
+                        subChangeErr = ACAPI_Element_Change (&current, &mask, &subMemo, subMask, true);
+                        return subChangeErr;
+                    });
+                }
+                if (subChangeErr != NoError) {
+                    result.Add ("subelementsError", GS::UniString::Printf ("ACAPI_Element_Change with the subelement memo failed (%d)", (int) subChangeErr));
+                } else {
+                    finalGuid = current.header.guid;
+                }
+            }
+        } else if (needRecreate && item.Contains ("subelements")) {
+            warnings.Push ("subelements were not applied: the stair is recreated (change them on the new stair)");
+        }
+
+        // ---- Recreate --------------------------------------------------------------------------
+        bool recreated = false;
+        GS::Array<GS::ObjectState> railingReport;
+        if (needRecreate && !done) {
+            if (!shapeChange && !forceRecreate && !recreateIfChangeFails) {
+                results (CreateStairFailure (APIERR_GENERAL, changeError + " (recreateIfChangeFails is false).", originalGuid, settingsBefore));
+                continue;
+            }
+            ElementIdentity identity;
+            const API_Guid replacedGuid = finalGuid;   // the stair as it is now (an in-place step may have renewed the GUID)
+            const GS::Array<GS::UniString> captureErrors = CaptureElementIdentity (replacedGuid, identity);
+            const GS::Array<API_Guid> nearRailings = CollectRailingsNearStair (element, memo);
+
+            // treadDepth reads back as 1.0 on a placed stair (ADR-002 kap. 8): the value Get gave
+            // back unchanged is not a request - the going comes from the baseline then.
             bool treadDepthRequested = false;
-            if (stairRequest != nullptr) treadDepthRequested = stairRequest->Contains ("treadDepth");
+            double askedTreadDepth = 0.0;
+            if (stairRequest != nullptr && stairRequest->Get ("treadDepth", askedTreadDepth)) {
+                treadDepthRequested = std::fabs (askedTreadDepth - element.stair.treadDepth) > 1e-9;
+            }
             GS::ObjectState createItem = BuildStairCreateRequest (element, memo, work.stair, stories, treadDepthRequested);
-            // Geometry from the request replaces the current one.
             GS::ObjectState request;
             {
                 GS::ObjectState merged;
-                GS::Array<GS::ObjectState> list;
-                if (item.Get ("baseLinePoints", list)) AddObjectList (merged, "baseLinePoints", list); else { createItem.Get ("baseLinePoints", list); AddObjectList (merged, "baseLinePoints", list); }
-                double z = 0.0;
-                if (item.Get ("zCoordinate", z)) merged.Add ("zCoordinate", z); else { createItem.Get ("zCoordinate", z); merged.Add ("zCoordinate", z); }
+                const auto& points = merged.AddList<GS::ObjectState> ("baseLinePoints");
+                for (const API_Coord& c : askedPoints) points (Create2DCoordinateObjectState (c));
+                merged.Add ("zCoordinate", askedZ);
                 Int32 floor = 0;
                 if (item.Get ("floorIndex", floor)) merged.Add ("floorIndex", floor);
-                else if (!item.Contains ("zCoordinate")) { createItem.Get ("floorIndex", floor); merged.Add ("floorIndex", floor); }
-                list.Clear ();
+                else if (!item.Contains ("zCoordinate") && !item.Contains ("moveBy")) merged.Add ("floorIndex", static_cast<Int32> (element.header.floorInd));
+                // Turns / segments: the asked ones; otherwise the current ones while the baseline
+                // keeps its number of points (an extended end flight keeps its landings / winders).
+                const bool samePointCount = askedPoints.GetSize () == currentPoints.GetSize ();
+                GS::Array<GS::ObjectState> list;
                 if (item.Get ("turns", list)) AddObjectList (merged, "turns", list);
-                else if (!item.Contains ("baseLinePoints")) { createItem.Get ("turns", list); if (!list.IsEmpty ()) AddObjectList (merged, "turns", list); }
+                else if (samePointCount) { createItem.Get ("turns", list); if (!list.IsEmpty ()) AddObjectList (merged, "turns", list); }
+                else if (currentPoints.GetSize () > 2) warnings.Push ("The number of baseline points changed: the turns of the old stair were not carried over (Archicad derives them; give 'turns' to set them).");
                 list.Clear ();
                 if (item.Get ("segments", list)) AddObjectList (merged, "segments", list);
-                else if (!item.Contains ("baseLinePoints")) { createItem.Get ("segments", list); if (!list.IsEmpty ()) AddObjectList (merged, "segments", list); }
+                else if (samePointCount) { createItem.Get ("segments", list); if (!list.IsEmpty ()) AddObjectList (merged, "segments", list); }
                 const GS::ObjectState* settings = createItem.Get ("stair");
                 if (settings != nullptr) merged.Add ("stair", *settings);
+                merged.Add ("layerIndex", GetAttributeIndex (element.header.layer));
                 GS::Array<GS::ObjectState> one;
                 one.Push (merged);
                 AddObjectList (request, "stairsData", one);
@@ -11901,22 +12278,86 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
                 const GS::ObjectState* errorOs = createdElements.IsEmpty () ? nullptr : createdElements[0].Get ("error");
                 GS::UniString createMessage;
                 if (errorOs != nullptr && errorOs->Get ("message", createMessage)) message += ": " + createMessage;
-                results (CreateErrorResponse (APIERR_GENERAL, message + ". The original stair is unchanged."));
+                results (CreateStairFailure (APIERR_GENERAL, message + ".", originalGuid, settingsBefore));
                 continue;
             }
-            finalGuid = GetGuidFromObjectState (*newId);
-            ACAPI_CallUndoableCommand ("Modify Stair (delete the replaced stair)", [&] () -> GSErrCode {
-                return ACAPI_Element_Delete ({ currentGuid });
+            API_Guid newGuid = GetGuidFromObjectState (*newId);
+
+            // Position check (a shift is dragged back), identity, then the old stair is deleted -
+            // one undo step; any failure deletes the new stair and leaves the old one.
+            GS::UniString recreateError;
+            GS::Array<GS::UniString> identityWarnings;
+            GS::ObjectState verification;
+            ACAPI_CallUndoableCommand ("Modify Stair (replace)", [&] () -> GSErrCode {
+                double offXY = 0.0, offZ = 0.0;
+                VerifyStairPosition (newGuid, askedPoints[0], askedZ, offXY, offZ);
+                if (offXY > PosTol || std::fabs (offZ) > PosTol) {
+                    API_Coord first = {};
+                    API_Element placed = {};
+                    placed.header.guid = newGuid;
+                    if (GetStairFirstPointGlobal (newGuid, first) && ACAPI_Element_Get (&placed) == NoError) {
+                        const GSErrCode dragErr = DragStair (newGuid, askedPoints[0].x - first.x, askedPoints[0].y - first.y, askedZ - StairAbsoluteBaseZ (placed));
+                        if (dragErr != NoError) {
+                            recreateError = GS::UniString::Printf ("the new stair was %.4f m / %.4f m (z) off and moving it back failed (%d)", offXY, offZ, (int) dragErr);
+                        }
+                    }
+                }
+                verification = VerifyStairPosition (newGuid, askedPoints[0], askedZ, offXY, offZ);
+                if (recreateError.IsEmpty () && (offXY > PosTol || std::fabs (offZ) > PosTol)) {
+                    recreateError = GS::UniString::Printf ("the new stair is %.4f m / %.4f m (z) off the asked position", offXY, offZ);
+                }
+                if (recreateError.IsEmpty ()) {
+                    identityWarnings = ApplyElementIdentity (newGuid, identity);
+                    const GSErrCode delErr = ACAPI_Element_Delete ({ replacedGuid });
+                    if (delErr != NoError) {
+                        recreateError = GS::UniString::Printf ("deleting the replaced stair failed (%d)", (int) delErr);
+                    }
+                }
+                if (!recreateError.IsEmpty ()) {
+                    ACAPI_Element_Delete ({ newGuid });
+                }
+                return NoError;
             });
-            result.Add ("method", GS::UniString ("recreate"));
+            if (!recreateError.IsEmpty ()) {
+                GS::ObjectState failure = CreateStairFailure (APIERR_GENERAL, "Recreating the stair failed: " + recreateError + ". The new stair was deleted.", originalGuid, settingsBefore);
+                failure.Add ("verification", verification);
+                results (failure);
+                continue;
+            }
+            for (const GS::UniString& e : captureErrors) identityWarnings.Push ("capture: " + e);
+            for (const API_Guid& railingGuid : nearRailings) {
+                GS::ObjectState r;
+                r.Add ("elementId", CreateGuidObjectState (railingGuid));
+                API_Elem_Head head = {};
+                head.guid = railingGuid;
+                r.Add ("status", GS::UniString (ACAPI_Element_GetHeader (&head) == NoError ? "kept" : "deleted"));
+                r.Add ("association", GS::UniString ("unknown"));
+                railingReport.Push (r);
+            }
+            finalGuid = newGuid;
+            method = "recreate";
+            recreated = true;
             done = true;
+            result.Add ("verification", verification);
+            AddStringList (result, "identityWarnings", identityWarnings);
         }
+
         if (!done) {
-            results (CreateErrorResponse (APIERR_GENERAL, changeError + " (recreateIfChangeFails is false; the stair is unchanged)."));
+            results (CreateStairFailure (APIERR_GENERAL, changeError.IsEmpty () ? GS::UniString ("Nothing was changed.") : changeError, originalGuid, settingsBefore));
             continue;
         }
+
+        const bool asked = !touched.IsEmpty () || moves || recreated;
+        result.Add ("status", GS::UniString (recreated ? "recreated" : (asked ? "modifiedInPlace" : "unchanged")));
+        result.Add ("method", method);
+        result.Add ("guidChanged", finalGuid != originalGuid);
         if (!changeError.IsEmpty ()) result.Add ("changeError", changeError);
         result.Add ("elementId", CreateGuidObjectState (finalGuid));
+        AddStringList (result, "ignoredReadOnly", ignoredReadOnly);
+        AddStringList (result, "warnings", warnings);
+        if (recreated) {
+            AddObjectList (result, "railings", railingReport);
+        }
 
         // Read back and report what Archicad did not keep.
         if (stairRequest != nullptr) {
@@ -11936,4 +12377,95 @@ GS::ObjectState ModifyStairsCommand::Execute (const GS::ObjectState& parameters,
         results (result);
     }
     return response;
+}
+
+// ============================================================================
+// The line of a railing along one side of a stair (CreateRailings / ModifyRailings followStair).
+// The C API has no railing-to-stair association (API_RailingType and the railing memo have no host
+// member; ACAPI_Element_Create of a Railing takes only the reference line and its z values), so the
+// railing is placed on the line the stair boundary gives, with a z per node.
+// ============================================================================
+
+// The boundary of one side as (x, y, z absolute) per vertex, in memo order.
+static GS::Optional<GS::UniString> ReadStairBoundary3D (const API_Element& stair, const API_StairBoundaryData& b, GS::Array<API_Coord3D>& out, bool& hasZ)
+{
+    hasZ = false;
+    if (b.coords == nullptr || b.polygon.nCoords < 2) {
+        return GS::UniString ("the stair boundary has no coordinates");
+    }
+    const Int32 nCoords = b.polygon.nCoords;
+    const GSSize handleCount = BMGetHandleSize (reinterpret_cast<GSConstHandle> (b.coords)) / static_cast<GSSize> (sizeof (API_Coord));
+    const GSSize nv = StairPtrCount (b.vertexData);
+    // Like the baseline (ADR-002 kap. 8): 1-based with an unused entry 0 when the array is one longer.
+    const Int32 vOffset = nv >= nCoords + 1 ? 0 : (nv == nCoords ? -1 : -2);
+    hasZ = vOffset > -2;
+    const double baseZ = StairAbsoluteBaseZ (stair);
+    for (Int32 k = 1; k <= nCoords && k < handleCount; ++k) {
+        const API_Coord g = StairLocalToGlobal (stair.stair.basePlane, (*b.coords)[k]);
+        double z = baseZ;
+        if (hasZ) {
+            const Int32 index = k + vOffset;
+            if (index >= 0 && index < nv) z = baseZ + b.vertexData[index].zValue;
+        }
+        out.Push (API_Coord3D { g.x, g.y, z });
+    }
+    return {};
+}
+
+GS::Optional<GS::UniString> ComputeStairSideRailingLine (const API_Guid& stairGuid, bool rightSide, double inset,
+                                                        GS::Array<API_Coord3D>& points, GS::ObjectState& diagnostics)
+{
+    API_Element stair = {};
+    stair.header.guid = stairGuid;
+    if (ACAPI_Element_Get (&stair) != NoError || GetElemTypeId (stair.header) != API_StairID) {
+        return GS::UniString ("followStair.stairId is not a Stair");
+    }
+    API_ElementMemo memo = {};
+    const GS::OnExit guard ([&memo] () { ACAPI_DisposeElemMemoHdls (&memo); });
+    if (ACAPI_Element_GetMemo (stairGuid, &memo, APIMemoMask_All) != NoError) {
+        return GS::UniString ("reading the stair memo failed");
+    }
+    GS::Array<API_Coord3D> raw, other;
+    bool hasZ = false, otherHasZ = false;
+    if (auto err = ReadStairBoundary3D (stair, memo.stairBoundary[rightSide ? 1 : 0], raw, hasZ); err.HasValue ()) {
+        return err;
+    }
+    ReadStairBoundary3D (stair, memo.stairBoundary[rightSide ? 0 : 1], other, otherHasZ);
+    diagnostics.Add ("boundaryVertexCount", static_cast<Int32> (raw.GetSize ()));
+    diagnostics.Add ("boundaryHasZ", hasZ);
+    diagnostics.Add ("stairBaseZ", StairAbsoluteBaseZ (stair));
+    diagnostics.Add ("stairTotalHeight", stair.stair.totalHeight);
+
+    // Each 2D position once with its highest z (a riser gives two vertices at one position), the
+    // landings kept horizontal up to where the next flight's slope meets them, straight 3D runs (a
+    // flight of equal steps, a landing) merged into one segment, then the inset towards the side of
+    // the other boundary.
+    namespace G = StairRailingGeometry;
+    const auto toP3 = [] (const GS::Array<API_Coord3D>& from) {
+        std::vector<G::P3> to;
+        for (const API_Coord3D& c : from) to.push_back (G::P3 { c.x, c.y, c.z });
+        return to;
+    };
+    std::vector<G::P3> merged = G::MergeByPosition (toP3 (raw), 0.002);
+    double zMin = 1e30, zMax = -1e30;
+    for (const G::P3& p : merged) { zMin = std::min (zMin, p.z); zMax = std::max (zMax, p.z); }
+    diagnostics.Add ("distinctPositions", static_cast<Int32> (merged.size ()));
+    diagnostics.Add ("zMin", zMin);
+    diagnostics.Add ("zMax", zMax);
+    if (merged.size () < 2) {
+        return GS::UniString ("the stair boundary has fewer than 2 distinct positions");
+    }
+    if (!hasZ || (zMax - zMin < 0.001 && stair.stair.totalHeight > 0.05)) {
+        return GS::UniString ("the stair boundary carries no heights (stairBoundary vertexData zValue missing or constant) - give coordinates with nodeZCoordinates instead");
+    }
+    merged = G::RemoveStraight (G::InsertLandingTransitions (merged), 0.003);
+    const std::vector<G::P3> otherLine = toP3 (other);
+    const double fallbackSign = rightSide ? 1.0 : -1.0;     // NOT verified; used only without the other boundary
+    const double sign = G::InwardSign (merged, otherLine, fallbackSign);
+    diagnostics.Add ("insetSideFrom", GS::UniString (otherLine.size () >= 2 ? "otherBoundary" : "sideName (other boundary missing)"));
+    points.Clear ();
+    for (const G::P3& p : G::Inset (merged, inset, sign)) {
+        points.Push (API_Coord3D { p.x, p.y, p.z });
+    }
+    return {};
 }
