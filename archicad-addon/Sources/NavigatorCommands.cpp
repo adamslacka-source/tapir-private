@@ -1,4 +1,5 @@
 #include "NavigatorCommands.hpp"
+#include "DocumentationSettingsCommands.hpp"
 #include "MigrationHelper.hpp"
 #include "Transformation2D.hpp"
 #include "Matrix2.hpp"
@@ -1578,7 +1579,27 @@ GS::ObjectState RenameNavigatorItemCommand::Execute (const GS::ObjectState& para
 
     // For layouts: set custom layout number (ID) via ChangeLayoutSets
     GS::UniString newId;
-    if (parameters.Get ("newId", newId)) {
+    const API_WindowTypeID dbType = navItem.db.typeID;
+    if (parameters.Get ("newId", newId) &&
+        (dbType == APIWind_SectionID || dbType == APIWind_ElevationID || dbType == APIWind_InteriorElevationID)) {
+        // The ID of a section/elevation view is the reference ID of its element (the marker
+        // text), not a property of the navigator item: change it on the element.
+        GS::UniString errMessage;
+        GS::Optional<GSErrCode> idErr;
+        const GSErrCode undoErr = ACAPI_CallUndoableCommand ("Rename Navigator Item ID", [&] () -> GSErrCode {
+            idErr = SetCutPlaneReferenceIdOfDatabase (navItem.db.databaseUnId, newId, errMessage);
+            return NoError;
+        });
+        if (undoErr != NoError) {
+            return CreateFailedExecutionResult (undoErr, "Failed to change the reference ID.");
+        }
+        if (!idErr.HasValue ()) {
+            return CreateFailedExecutionResult (APIERR_BADID, "No section, elevation or interior elevation element found for this view.");
+        }
+        if (idErr.Get () != NoError) {
+            return CreateFailedExecutionResult (idErr.Get (), errMessage);
+        }
+    } else if (!newId.IsEmpty ()) {
         API_LayoutInfo layoutInfo = {};
         BNZeroMemory (&layoutInfo, sizeof (layoutInfo));
         if (ACAPI_Navigator_GetLayoutSets (&layoutInfo, &navItem.db.databaseUnId) == NoError) {

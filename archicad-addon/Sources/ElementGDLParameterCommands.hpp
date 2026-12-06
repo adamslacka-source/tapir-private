@@ -77,3 +77,8 @@ public:
     virtual GS::Optional<GS::UniString> GetRawResponseSchema () const override;
     virtual GS::ObjectState Execute (const GS::ObjectState& parameters, GS::ProcessControl& processControl) const override;
 };
+
+// Library part parameter helpers shared with DocumentationSettingsCommands (markers of sections,
+// elevations and interior elevations).
+void      AddLibPartParametersToObjectState (GS::ObjectState& os, Int32 libInd, API_AddParType** params);
+GSErrCode SetLibPartParameterFromObjectState (const GS::ObjectState& parameter, const API_Guid& elemGuid, API_AddParType** params, GS::UniString& errMessage);
