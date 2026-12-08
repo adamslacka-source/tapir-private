@@ -293,6 +293,10 @@ class Sources:
 NO_VALUE = None
 
 
+RUNTIME_SCHEMAS_PATH = os.path.join (os.path.dirname (os.path.abspath (__file__)), 'runtime_schemas.json')
+RUNTIME_SCHEMAS = json.load (open (RUNTIME_SCHEMAS_PATH, encoding='utf-8'))['schemas'] if os.path.exists (RUNTIME_SCHEMAS_PATH) else {}
+
+
 class Interpreter:
     def __init__ (self, sources):
         self.sources = sources
@@ -315,6 +319,14 @@ class Interpreter:
                     raise GeneratorError ('Cannot resolve ' + className + '::' + methodName)
                 self.cache[key] = NO_VALUE
         return self.cache[key]
+
+    def CallSchemaMethod (self, className, methodName):
+        # Schemas built at run time from field tables (StructFields.hpp) are beyond this
+        # interpreter: they come from tools/runtime_schemas.json, written by GenerateDocumentation.
+        if className in RUNTIME_SCHEMAS:
+            value = RUNTIME_SCHEMAS[className].get (methodName)
+            return None if value is None else json.dumps (value, indent=4, ensure_ascii=False)
+        return self.CallMethod (className, methodName)
 
     def CallFunction (self, name, args, className):
         function = self.sources.FindFunction (name)
@@ -661,8 +673,8 @@ def CollectCommandGroups (sources, interpreter):
                 'name': GetCommandName (sources, interpreter, className),
                 'version': version,
                 'description': description,
-                'inputScheme': interpreter.CallMethod (className, 'GetInputParametersSchema'),
-                'outputScheme': interpreter.CallMethod (className, 'GetRawResponseSchema'),
+                'inputScheme': interpreter.CallSchemaMethod (className, 'GetInputParametersSchema'),
+                'outputScheme': interpreter.CallSchemaMethod (className, 'GetRawResponseSchema'),
             })
             i = j + 1
             continue

@@ -46,6 +46,7 @@
 #include "GraphicOverrideCommands.hpp"
 #include "GridElementCommands.hpp"
 #include "GraphicalOverrideCommands.hpp"
+#include "DocumentationSettingsCommands.hpp"
 
 template <typename CommandType>
 GSErrCode RegisterCommand (CommandGroup& group, const GS::UniString& version, const GS::UniString& description)
@@ -1287,6 +1288,95 @@ GSErrCode Initialize (void)
             "Returns the full navigator item tree for the specified map."
         );
         AddCommandGroup (navigatorCommands);
+    }
+
+    {
+        CommandGroup documentationSettingsCommands ("Documentation Settings Commands");
+        err |= RegisterCommand<GetCutPlaneDetailsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets every setting of the given Section, Elevation and Interior Elevation elements: the section line, marker, view range, model and distant area effects, story level lines, the marker content (linkData: ID or reference to the placed drawing / layout) and the placed marker objects with their library part and GDL parameters, plus the line coordinates (interior elevations: every segment)."
+        );
+        err |= RegisterCommand<ModifyCutPlanesCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Modifies Section, Elevation and Interior Elevation elements: any setting GetCutPlaneDetails returns (reference ID, name, pens, ranges, uncut surface fills, story level lines, linkData = what the marker shows), the marker type (libraryPartName) and marker GDL parameters, the story level marker and the interior elevation common marker. Reports fields that Archicad did not keep in notApplied; the element may get a new guid."
+        );
+        err |= RegisterCommand<GetCutPlaneDefaultsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the default settings of the Section, Elevation or Interior Elevation tool with its default markers (library part and parameters)."
+        );
+        err |= RegisterCommand<SetCutPlaneDefaultsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Sets the default settings of the Section, Elevation or Interior Elevation tool, including the default marker type and marker parameters."
+        );
+        err |= RegisterCommand<GetDimensionPreferencesCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the dimension preferences (Options > Project Preferences > Dimensions): unit, decimals (rounding), extra accuracy (small 5), zero handling of linear, angle, radial, level, elevation, door/window, sill height and area dimensions, and the list of the project's dimension standards with their values."
+        );
+        err |= RegisterCommand<SetDimensionPreferencesCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Sets the dimension preferences: select a dimension standard by index or name and/or change any unit, decimals, extra accuracy or zero setting. Reports fields that did not apply in notApplied."
+        );
+        err |= RegisterCommand<GetDimensionDetailsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets every setting of the given linear dimension elements (pens, text, marker, witness lines, layout, elevation options) and of each witness point (witness form and length/gap, text)."
+        );
+        err |= RegisterCommand<ModifyDimensionsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Modifies linear dimension elements: any dimension setting, and the witness lines and texts of all or single witness points (e.g. witnessForm Large with witnessValue for fixed length witness lines). Reports fields that did not apply in notApplied."
+        );
+        err |= RegisterCommand<GetDimensionDefaultsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the default settings of the Dimension tool."
+        );
+        err |= RegisterCommand<SetDimensionDefaultsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Sets the default settings of the Dimension tool (e.g. fixed length witness lines for new dimensions)."
+        );
+        err |= RegisterCommand<GetViewOptionsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the model view options and the on-screen view options of the current window, every field, with the applied model view options combination and the GDL (library part) model view options with their parameters. The API has no cut fill / uncut fill fields in model view options; see GetCutPlaneDetails for the uncut surface fills of sections and elevations."
+        );
+        err |= RegisterCommand<SetViewOptionsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Changes the model view options and on-screen view options of the current window, optionally switching to another model view options combination first, and the parameters of GDL model view options. Reports fields that did not apply in notApplied."
+        );
+        err |= RegisterCommand<GetModelViewOptionsDetailsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets every model view options combination of the project with all of its fields and GDL options (GetModelViewOptions returns the names only)."
+        );
+        err |= RegisterCommand<GetDrawingSettingsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets every setting of the given Drawing elements, searching all layouts and master layouts: name, numbering, scale (denominator, from the view scale and the magnification ratio), magnification, anchor, color mode, pen table, frame, title and update mode."
+        );
+        err |= RegisterCommand<ModifyDrawingsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Modifies Drawing elements on layouts: scale (denominator, sets the magnification from the view scale) or ratio, name, numbering, anchor, angle, color mode, pen table, frame, title settings, update mode. Reports fields that did not apply in notApplied."
+        );
+        err |= RegisterCommand<GetDrawingDefaultsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the default settings of the Drawing tool."
+        );
+        err |= RegisterCommand<SetDrawingDefaultsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Sets the default settings of the Drawing tool (applied to drawings placed afterwards, e.g. by CreateDrawings)."
+        );
+        err |= RegisterCommand<Get3DWindowSettingsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the size (pixels) and zoom of the 3D window."
+        );
+        err |= RegisterCommand<Set3DWindowSettingsCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Sets the size (pixels) and/or zoom of the 3D window, e.g. to fix the frame of a 3D view before it is placed as a drawing."
+        );
+        err |= RegisterCommand<Get3DStylesCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Gets the 3D styles of the project, the current one, and every setting of each: model display, contours, sky and ground (background) colors, monochrome model, shading, vectorial shadows and hatching."
+        );
+        err |= RegisterCommand<Set3DStyleCommand> (
+            documentationSettingsCommands, "1.7.5",
+            "Changes or creates a 3D style (sky and ground colors, background as in rendering, model display, contours, monochrome, shadows, line thicknesses) and optionally makes it current. Anti-aliasing is not part of the Archicad API."
+        );
+        AddCommandGroup (documentationSettingsCommands);
     }
 
     { // Graphic Override Commands

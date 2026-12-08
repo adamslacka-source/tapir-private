@@ -1801,3 +1801,36 @@ GS::ObjectState SetMarkerParametersOfElementsCommand::Execute (const GS::ObjectS
 
     return response;
 }
+
+// Shared with the commands of other marker-carrying elements (sections, elevations, interior
+// elevations; see DocumentationSettingsCommands): the same "libPart" + "parameters" layout as
+// GetMarkerParametersOfElements, and the same value rules as SetMarkerParametersOfElements.
+void AddLibPartParametersToObjectState (GS::ObjectState& os, Int32 libInd, API_AddParType** params)
+{
+    AddMarkerLibPartDetails (os, libInd);
+    const GS::HashTable<GS::String, GS::UniString> displayNames = GetParameterDisplayNames (libInd);
+
+    const GSSize nParams = params != nullptr ? BMGetHandleSize ((GSHandle) params) / sizeof (API_AddParType) : 0;
+    const auto& parameterListAdder = os.AddList<GS::ObjectState> ("parameters");
+    for (GSIndex ii = 0; ii < nParams; ++ii) {
+        const API_AddParType& actParam = (*params)[ii];
+        if (actParam.typeID == APIParT_Separator) {
+            continue;
+        }
+
+        GS::ObjectState parameterDetails;
+        parameterDetails.Add ("name", actParam.name);
+        const GS::UniString* displayName = displayNames.GetPtr (GS::String (actParam.name));
+        parameterDetails.Add ("displayName", displayName != nullptr ? *displayName : GS::UniString (actParam.uDescname));
+        parameterDetails.Add ("index", actParam.index);
+        parameterDetails.Add ("type", ConvertAddParIDToString (actParam.typeID));
+        AddValueAndDescriptions (parameterDetails, actParam);
+        AddParameterFlags (parameterDetails, actParam);
+        parameterListAdder (parameterDetails);
+    }
+}
+
+GSErrCode SetLibPartParameterFromObjectState (const GS::ObjectState& parameter, const API_Guid& elemGuid, API_AddParType** params, GS::UniString& errMessage)
+{
+    return SetOneMarkerParameter (parameter, elemGuid, params, errMessage);
+}

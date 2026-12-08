@@ -1,4 +1,5 @@
 #include "NavigatorCommands.hpp"
+#include "DocumentationSettingsCommands.hpp"
 #include "MigrationHelper.hpp"
 #include "Transformation2D.hpp"
 #include "Matrix2.hpp"
@@ -1578,7 +1579,27 @@ GS::ObjectState RenameNavigatorItemCommand::Execute (const GS::ObjectState& para
 
     // For layouts: set custom layout number (ID) via ChangeLayoutSets
     GS::UniString newId;
-    if (parameters.Get ("newId", newId)) {
+    const API_WindowTypeID dbType = navItem.db.typeID;
+    if (parameters.Get ("newId", newId) && !newId.IsEmpty () && dbType != APIWind_LayoutID) {
+        // Views (sections, elevations, details, ...): the ID is the navigator item's uiId, used
+        // with customUiId (the View Settings ID "Custom"). Archicad keeps the reference ID of a
+        // section element in step with it.
+        API_NavigatorItem idItem = {};
+        GSErrCode idErr = ACAPI_Navigator_GetNavigatorItem (&guid, &idItem);
+        if (idErr == NoError) {
+            CHTruncate (newId.ToCStr (CC_UTF8).Get (), idItem.uiId, GS::ArraySize (idItem.uiId));
+            idItem.customUiId = true;
+            idErr = ACAPI_Navigator_ChangeNavigatorItem (&idItem);
+        }
+        if (idErr != NoError) {
+            return CreateFailedExecutionResult (idErr, "Failed to change the ID of the navigator item.");
+        }
+        API_NavigatorItem idAfter = {};
+        ACAPI_Navigator_GetNavigatorItem (&guid, &idAfter);
+        if (GS::UniString (idAfter.uiId, CC_UTF8) != newId) {
+            return CreateFailedExecutionResult (APIERR_REFUSEDPAR, "Archicad did not apply the new ID of this navigator item.");
+        }
+    } else if (!newId.IsEmpty ()) {
         API_LayoutInfo layoutInfo = {};
         BNZeroMemory (&layoutInfo, sizeof (layoutInfo));
         if (ACAPI_Navigator_GetLayoutSets (&layoutInfo, &navItem.db.databaseUnId) == NoError) {

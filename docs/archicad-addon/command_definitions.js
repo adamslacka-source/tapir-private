@@ -13175,6 +13175,7 @@ var gCommands = [{
                         "endCoordinate": { "$ref": "#/Coordinate2D" },
                         "depth": { "type": "number" },
                         "name": { "type": "string" },
+                        "referenceId": { "type": "string", "description": "Reference ID of the section (marker text, navigator ID). Archicad 29 keeps the ID of an existing section, so give it here. Default: the tool default." },
                         "floorIndex": { "type": "integer" }
                     },
                     "additionalProperties": false,
@@ -13305,6 +13306,6159 @@ var gCommands = [{
         "additionalProperties": false,
         "required": ["navigatorItemTree"]
     }
+            }]
+        },{
+            "name": "Documentation Settings Commands",
+            "commands": [{
+                "name": "GetCutPlaneDetails",
+                "version": "1.7.5",
+                "description": "Gets every setting of the given Section, Elevation and Interior Elevation elements: the section line, marker, view range, model and distant area effects, story level lines, the marker content (linkData: ID or reference to the placed drawing / layout) and the placed marker objects with their library part and GDL parameters, plus the line coordinates (interior elevations: every segment).",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "elements": {
+            "$ref": "#/Elements"
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "elements"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "cutPlanes": {
+            "type": "array",
+            "items": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "elementId": {
+                                "$ref": "#/ElementId"
+                            },
+                            "elementType": {
+                                "type": "string",
+                                "description": "Section, Elevation or InteriorElevation."
+                            },
+                            "settings": {
+                                "description": "Section/elevation settings (interior elevations: the interior elevation fields).",
+                                "type": "object",
+                                "properties": {
+                                    "showOnStories": {
+                                        "description": "Stories the marker is shown on.",
+                                        "type": "string"
+                                    },
+                                    "storyToShowOn": {
+                                        "description": "Story index when showOnStories is ShowOnOneStory.",
+                                        "type": "integer"
+                                    },
+                                    "markerShow": {
+                                        "description": "Middle marker only or side (wing) markers.",
+                                        "type": "string"
+                                    },
+                                    "segment": {
+                                        "description": "Line, marker, view and story level settings.",
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "description": "Name of the section/elevation.",
+                                                "type": "string"
+                                            },
+                                            "referenceId": {
+                                                "description": "Reference ID shown in the marker and in the navigator. A '/' splits it between the begin and end markers.",
+                                                "type": "string"
+                                            },
+                                            "linePen": {
+                                                "description": "Pen of the section line.",
+                                                "type": "integer"
+                                            },
+                                            "textPen": {
+                                                "description": "Pen of the marker text.",
+                                                "type": "integer"
+                                            },
+                                            "lineTypeIndex": {
+                                                "description": "Line type of the section line.",
+                                                "type": "integer"
+                                            },
+                                            "sectionPen": {
+                                                "description": "Pen of the cut element contours in the view (when useElemPens is false).",
+                                                "type": "integer"
+                                            },
+                                            "sectionFillPen": {
+                                                "description": "Foreground pen of the cut fills in the view (when useElemPens is false).",
+                                                "type": "integer"
+                                            },
+                                            "sectionFillBackgroundPen": {
+                                                "description": "Background pen of the cut fills in the view (when useElemPens is false).",
+                                                "type": "integer"
+                                            },
+                                            "useElemPens": {
+                                                "description": "Cut elements use their own pens; false = sectionPen/sectionFillPen/sectionFillBackgroundPen for all cut elements.",
+                                                "type": "boolean"
+                                            },
+                                            "horizontalRange": {
+                                                "description": "Horizontal range of the view.",
+                                                "type": "string"
+                                            },
+                                            "verticalRange": {
+                                                "description": "Vertical range of the view.",
+                                                "type": "string"
+                                            },
+                                            "verticalRangeStoryBaseNumber": {
+                                                "description": "Story the limited vertical range is relative to, when relativeToStory is true.",
+                                                "type": "integer"
+                                            },
+                                            "relativeToStory": {
+                                                "description": "The limited vertical range is relative to a story (else to project zero).",
+                                                "type": "boolean"
+                                            },
+                                            "verticalMin": {
+                                                "description": "Bottom of the limited vertical range [m].",
+                                                "type": "number"
+                                            },
+                                            "verticalMax": {
+                                                "description": "Top of the limited vertical range [m].",
+                                                "type": "number"
+                                            },
+                                            "markerSize": {
+                                                "description": "Marker size [mm].",
+                                                "type": "number"
+                                            },
+                                            "beginMarker": {
+                                                "description": "Marker at the begin point.",
+                                                "type": "boolean"
+                                            },
+                                            "endMarker": {
+                                                "description": "Marker at the end point.",
+                                                "type": "boolean"
+                                            },
+                                            "beginLine": {
+                                                "description": "Line segment at the begin point.",
+                                                "type": "boolean"
+                                            },
+                                            "middleLine": {
+                                                "description": "Line in the middle.",
+                                                "type": "boolean"
+                                            },
+                                            "endLine": {
+                                                "description": "Line segment at the end point.",
+                                                "type": "boolean"
+                                            },
+                                            "lineLength": {
+                                                "description": "Length of the end line segments [mm].",
+                                                "type": "number"
+                                            },
+                                            "continuous": {
+                                                "description": "Continuous section line (else segmented).",
+                                                "type": "boolean"
+                                            },
+                                            "textSize": {
+                                                "description": "Marker text size [mm].",
+                                                "type": "number"
+                                            },
+                                            "font": {
+                                                "description": "Font index of the marker text.",
+                                                "type": "integer"
+                                            },
+                                            "effectBits": {
+                                                "description": "3D effect bits: 1 vectorial hatching, 2 vectorial sun shadows, 4 sun as in the 3D window (APICutPl_VectorHatch/VectorShadow/SunFrom3D).",
+                                                "type": "integer"
+                                            },
+                                            "shadowFillIndex": {
+                                                "description": "Fill of the sun shadows.",
+                                                "type": "integer"
+                                            },
+                                            "shadowFillPen": {
+                                                "description": "Pen of the shadow fill.",
+                                                "type": "integer"
+                                            },
+                                            "shadowFillBackgroundPen": {
+                                                "description": "Background pen of the shadow fill.",
+                                                "type": "integer"
+                                            },
+                                            "limitLineTypeIndex": {
+                                                "description": "Line type of the horizontal limit line.",
+                                                "type": "integer"
+                                            },
+                                            "limitLinePen": {
+                                                "description": "Pen of the horizontal limit line.",
+                                                "type": "integer"
+                                            },
+                                            "sunAzimuth": {
+                                                "description": "Custom sun azimuth relative to the cut plane.",
+                                                "type": "number"
+                                            },
+                                            "sunAltitude": {
+                                                "description": "Custom sun altitude.",
+                                                "type": "number"
+                                            },
+                                            "modelUseElemPen": {
+                                                "description": "Uncut elements use one pen (modelElemPen).",
+                                                "type": "boolean"
+                                            },
+                                            "modelElemPen": {
+                                                "description": "The one pen of the uncut elements.",
+                                                "type": "integer"
+                                            },
+                                            "modelUseUncutSurfFill": {
+                                                "description": "Fill the uncut surfaces (Model Effects).",
+                                                "type": "boolean"
+                                            },
+                                            "modelUncutSurfFillType": {
+                                                "description": "How uncut surfaces are filled.",
+                                                "type": "string"
+                                            },
+                                            "modelUncutSurfBackgroundPen": {
+                                                "description": "Pen of the uncut surface fill when modelUncutSurfFillType is PenColor.",
+                                                "type": "integer"
+                                            },
+                                            "transparency": {
+                                                "description": "Transparency in the view.",
+                                                "type": "boolean"
+                                            },
+                                            "markedDistantArea": {
+                                                "description": "Mark a distant area.",
+                                                "type": "boolean"
+                                            },
+                                            "distantAreaUseElemPen": {
+                                                "description": "Elements in the distant area use one pen (distantAreaElemPen).",
+                                                "type": "boolean"
+                                            },
+                                            "distantAreaElemPen": {
+                                                "description": "The one pen of the distant area.",
+                                                "type": "integer"
+                                            },
+                                            "distantAreaShadowFillIndex": {
+                                                "description": "Shadow fill of the distant area.",
+                                                "type": "integer"
+                                            },
+                                            "distantAreaShadowFillPen": {
+                                                "description": "Shadow fill pen of the distant area.",
+                                                "type": "integer"
+                                            },
+                                            "distantAreaShadowFillBackgroundPen": {
+                                                "description": "Shadow fill background pen of the distant area.",
+                                                "type": "integer"
+                                            },
+                                            "distantAreaUseUncutSurfFill": {
+                                                "description": "Fill the uncut surfaces of the distant area.",
+                                                "type": "boolean"
+                                            },
+                                            "distantAreaUncutSurfFillType": {
+                                                "description": "How the uncut surfaces of the distant area are filled.",
+                                                "type": "string"
+                                            },
+                                            "distantAreaUncutSurfBackgroundPen": {
+                                                "description": "Pen of the distant area uncut surface fill when PenColor.",
+                                                "type": "integer"
+                                            },
+                                            "boundaryDisplay": {
+                                                "description": "Boundary contours of the uncut elements.",
+                                                "type": "string"
+                                            },
+                                            "boundaryPen": {
+                                                "description": "Pen of overridden boundary contours.",
+                                                "type": "integer"
+                                            },
+                                            "boundaryLineTypeIndex": {
+                                                "description": "Line type of overridden boundary contours.",
+                                                "type": "integer"
+                                            },
+                                            "storyLevelAppearance": {
+                                                "description": "Story level lines: not shown, on screen only, or on screen and output.",
+                                                "type": "string"
+                                            },
+                                            "storyLevelLineOn": {
+                                                "description": "Story level line is on.",
+                                                "type": "boolean"
+                                            },
+                                            "storyLevelLineTypeIndex": {
+                                                "description": "Line type of the story level lines.",
+                                                "type": "integer"
+                                            },
+                                            "storyLevelLinePen": {
+                                                "description": "Pen of the story level lines.",
+                                                "type": "integer"
+                                            },
+                                            "storyLevelMarkerPen": {
+                                                "description": "Pen of the story level markers (when not storyLevelUseSymbolPens).",
+                                                "type": "integer"
+                                            },
+                                            "storyLevelUseSymbolPens": {
+                                                "description": "Story level markers use their own pens.",
+                                                "type": "boolean"
+                                            },
+                                            "storyLevelLeftMarkerOn": {
+                                                "description": "Story level marker on the left.",
+                                                "type": "boolean"
+                                            },
+                                            "storyLevelRightMarkerOn": {
+                                                "description": "Story level marker on the right.",
+                                                "type": "boolean"
+                                            },
+                                            "storyLevelLeftMarkerOffset": {
+                                                "description": "Left extension of the story level line.",
+                                                "type": "number"
+                                            },
+                                            "storyLevelRightMarkerOffset": {
+                                                "description": "Right extension of the story level line.",
+                                                "type": "number"
+                                            },
+                                            "storyLevelMarkerFont": {
+                                                "description": "Font index of the story level marker.",
+                                                "type": "integer"
+                                            },
+                                            "storyLevelMarkerFaceBits": {
+                                                "description": "Text style bits of the story level marker.",
+                                                "type": "integer"
+                                            },
+                                            "storyLevelMarkerTextSize": {
+                                                "description": "Text size of the story level marker [mm].",
+                                                "type": "number"
+                                            },
+                                            "storyLevelMarkerSize": {
+                                                "description": "Size of the story level marker [mm].",
+                                                "type": "number"
+                                            },
+                                            "intendedPlanConnection": {
+                                                "description": "Status of the view: Online (auto rebuild), Offline, or Drawing (exploded 2D).",
+                                                "type": "string"
+                                            },
+                                            "currentPlanConnection": {
+                                                "description": "Status of the opened view window. (read only)",
+                                                "type": "string"
+                                            },
+                                            "drawingModeOn": {
+                                                "description": "The view is in drawing mode.",
+                                                "type": "boolean"
+                                            },
+                                            "active": {
+                                                "description": "The segment is active (not turned off).",
+                                                "type": "boolean"
+                                            },
+                                            "solidOperationsOnZones": {
+                                                "description": "Interior elevations: solid operations on zones.",
+                                                "type": "boolean"
+                                            },
+                                            "excludeBlockingWalls": {
+                                                "description": "Interior elevations: exclude view blocking walls.",
+                                                "type": "boolean"
+                                            },
+                                            "showCutElements": {
+                                                "description": "Interior elevations: show cut elements.",
+                                                "type": "boolean"
+                                            },
+                                            "byLimitLines": {
+                                                "description": "Interior elevations: relevant elements only by limit lines.",
+                                                "type": "boolean"
+                                            },
+                                            "interiorElevationCreationHorizontalOffset": {
+                                                "description": "Interior elevations: creation only.",
+                                                "type": "number"
+                                            },
+                                            "interiorElevationCreationDepth": {
+                                                "description": "Interior elevations: creation only.",
+                                                "type": "number"
+                                            },
+                                            "beginMarkerId": {
+                                                "description": "Element guid of the marker object at the begin point. (read only)",
+                                                "type": "string"
+                                            },
+                                            "middleMarkerId": {
+                                                "description": "Element guid of the marker object in the middle. (read only)",
+                                                "type": "string"
+                                            },
+                                            "endMarkerId": {
+                                                "description": "Element guid of the marker object at the end point. (read only)",
+                                                "type": "string"
+                                            },
+                                            "storyLevelMarkerId": {
+                                                "description": "Element guid of the story level marker object. (read only)",
+                                                "type": "string"
+                                            },
+                                            "sourceMarker": {
+                                                "description": "The segment is a source marker. (read only)",
+                                                "type": "boolean"
+                                            },
+                                            "windowOpened": {
+                                                "description": "The view window is open. (read only)",
+                                                "type": "boolean"
+                                            },
+                                            "mainCoordCount": {
+                                                "description": "Number of main line coordinates. (read only)",
+                                                "type": "integer"
+                                            },
+                                            "distantCoordCount": {
+                                                "description": "Number of distant area line coordinates. (read only)",
+                                                "type": "integer"
+                                            },
+                                            "depthCoordCount": {
+                                                "description": "Number of depth line coordinates. (read only)",
+                                                "type": "integer"
+                                            },
+                                            "databaseUnId": {
+                                                "description": "Guid (elemSetId) of the view database of this segment. (read only)",
+                                                "type": "string"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    "linkData": {
+                                        "description": "What the marker refers to (marker content).",
+                                        "type": "object",
+                                        "properties": {
+                                            "referringLevel": {
+                                                "description": "What the marker refers to: the view point, the view or the drawing. Decides which of the referred guids is meaningful.",
+                                                "type": "string"
+                                            },
+                                            "sourceMarker": {
+                                                "description": "The marker is a source marker (it creates the view).",
+                                                "type": "boolean"
+                                            },
+                                            "customMarker": {
+                                                "description": "The marker is unlinked (custom text); the referred guids are then meaningless. sourceMarker and customMarker both false = linked marker.",
+                                                "type": "boolean"
+                                            },
+                                            "referToDrawing": {
+                                                "description": "For source and linked markers: the marker shows the reference of the placed drawing (layout number / drawing ID) instead of the view.",
+                                                "type": "boolean"
+                                            },
+                                            "referredView": {
+                                                "description": "Guid of the referred view (navigator item) when referringLevel is ReferredToView.",
+                                                "type": "string"
+                                            },
+                                            "referredDrawing": {
+                                                "description": "Guid of the referred drawing when referringLevel is ReferredToDrawing: the drawingGuid of the Drawing element (GetDrawingSettings settings.drawingGuid), not its element guid.",
+                                                "type": "string"
+                                            },
+                                            "referredPMViewPoint": {
+                                                "description": "Guid of the referred Project Map view point when referringLevel is ReferredToViewPoint.",
+                                                "type": "string"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    "layerIndex": {
+                                        "description": "Layer attribute index.",
+                                        "type": "integer"
+                                    },
+                                    "floorIndex": {
+                                        "description": "Home story index. (read only)",
+                                        "type": "integer"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "markers": {
+                                "type": "object",
+                                "description": "Placed marker objects: begin, middle, end, storyLevel (sections/elevations), common (interior elevations); each with elementId, libPart, parameters."
+                            },
+                            "coordinates": {
+                                "type": "object",
+                                "description": "main, distant and depth line coordinates."
+                            },
+                            "segments": {
+                                "type": "array",
+                                "description": "Interior elevations: settings of each segment.",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "description": "Name of the section/elevation.",
+                                            "type": "string"
+                                        },
+                                        "referenceId": {
+                                            "description": "Reference ID shown in the marker and in the navigator. A '/' splits it between the begin and end markers.",
+                                            "type": "string"
+                                        },
+                                        "linePen": {
+                                            "description": "Pen of the section line.",
+                                            "type": "integer"
+                                        },
+                                        "textPen": {
+                                            "description": "Pen of the marker text.",
+                                            "type": "integer"
+                                        },
+                                        "lineTypeIndex": {
+                                            "description": "Line type of the section line.",
+                                            "type": "integer"
+                                        },
+                                        "sectionPen": {
+                                            "description": "Pen of the cut element contours in the view (when useElemPens is false).",
+                                            "type": "integer"
+                                        },
+                                        "sectionFillPen": {
+                                            "description": "Foreground pen of the cut fills in the view (when useElemPens is false).",
+                                            "type": "integer"
+                                        },
+                                        "sectionFillBackgroundPen": {
+                                            "description": "Background pen of the cut fills in the view (when useElemPens is false).",
+                                            "type": "integer"
+                                        },
+                                        "useElemPens": {
+                                            "description": "Cut elements use their own pens; false = sectionPen/sectionFillPen/sectionFillBackgroundPen for all cut elements.",
+                                            "type": "boolean"
+                                        },
+                                        "horizontalRange": {
+                                            "description": "Horizontal range of the view.",
+                                            "type": "string"
+                                        },
+                                        "verticalRange": {
+                                            "description": "Vertical range of the view.",
+                                            "type": "string"
+                                        },
+                                        "verticalRangeStoryBaseNumber": {
+                                            "description": "Story the limited vertical range is relative to, when relativeToStory is true.",
+                                            "type": "integer"
+                                        },
+                                        "relativeToStory": {
+                                            "description": "The limited vertical range is relative to a story (else to project zero).",
+                                            "type": "boolean"
+                                        },
+                                        "verticalMin": {
+                                            "description": "Bottom of the limited vertical range [m].",
+                                            "type": "number"
+                                        },
+                                        "verticalMax": {
+                                            "description": "Top of the limited vertical range [m].",
+                                            "type": "number"
+                                        },
+                                        "markerSize": {
+                                            "description": "Marker size [mm].",
+                                            "type": "number"
+                                        },
+                                        "beginMarker": {
+                                            "description": "Marker at the begin point.",
+                                            "type": "boolean"
+                                        },
+                                        "endMarker": {
+                                            "description": "Marker at the end point.",
+                                            "type": "boolean"
+                                        },
+                                        "beginLine": {
+                                            "description": "Line segment at the begin point.",
+                                            "type": "boolean"
+                                        },
+                                        "middleLine": {
+                                            "description": "Line in the middle.",
+                                            "type": "boolean"
+                                        },
+                                        "endLine": {
+                                            "description": "Line segment at the end point.",
+                                            "type": "boolean"
+                                        },
+                                        "lineLength": {
+                                            "description": "Length of the end line segments [mm].",
+                                            "type": "number"
+                                        },
+                                        "continuous": {
+                                            "description": "Continuous section line (else segmented).",
+                                            "type": "boolean"
+                                        },
+                                        "textSize": {
+                                            "description": "Marker text size [mm].",
+                                            "type": "number"
+                                        },
+                                        "font": {
+                                            "description": "Font index of the marker text.",
+                                            "type": "integer"
+                                        },
+                                        "effectBits": {
+                                            "description": "3D effect bits: 1 vectorial hatching, 2 vectorial sun shadows, 4 sun as in the 3D window (APICutPl_VectorHatch/VectorShadow/SunFrom3D).",
+                                            "type": "integer"
+                                        },
+                                        "shadowFillIndex": {
+                                            "description": "Fill of the sun shadows.",
+                                            "type": "integer"
+                                        },
+                                        "shadowFillPen": {
+                                            "description": "Pen of the shadow fill.",
+                                            "type": "integer"
+                                        },
+                                        "shadowFillBackgroundPen": {
+                                            "description": "Background pen of the shadow fill.",
+                                            "type": "integer"
+                                        },
+                                        "limitLineTypeIndex": {
+                                            "description": "Line type of the horizontal limit line.",
+                                            "type": "integer"
+                                        },
+                                        "limitLinePen": {
+                                            "description": "Pen of the horizontal limit line.",
+                                            "type": "integer"
+                                        },
+                                        "sunAzimuth": {
+                                            "description": "Custom sun azimuth relative to the cut plane.",
+                                            "type": "number"
+                                        },
+                                        "sunAltitude": {
+                                            "description": "Custom sun altitude.",
+                                            "type": "number"
+                                        },
+                                        "modelUseElemPen": {
+                                            "description": "Uncut elements use one pen (modelElemPen).",
+                                            "type": "boolean"
+                                        },
+                                        "modelElemPen": {
+                                            "description": "The one pen of the uncut elements.",
+                                            "type": "integer"
+                                        },
+                                        "modelUseUncutSurfFill": {
+                                            "description": "Fill the uncut surfaces (Model Effects).",
+                                            "type": "boolean"
+                                        },
+                                        "modelUncutSurfFillType": {
+                                            "description": "How uncut surfaces are filled.",
+                                            "type": "string"
+                                        },
+                                        "modelUncutSurfBackgroundPen": {
+                                            "description": "Pen of the uncut surface fill when modelUncutSurfFillType is PenColor.",
+                                            "type": "integer"
+                                        },
+                                        "transparency": {
+                                            "description": "Transparency in the view.",
+                                            "type": "boolean"
+                                        },
+                                        "markedDistantArea": {
+                                            "description": "Mark a distant area.",
+                                            "type": "boolean"
+                                        },
+                                        "distantAreaUseElemPen": {
+                                            "description": "Elements in the distant area use one pen (distantAreaElemPen).",
+                                            "type": "boolean"
+                                        },
+                                        "distantAreaElemPen": {
+                                            "description": "The one pen of the distant area.",
+                                            "type": "integer"
+                                        },
+                                        "distantAreaShadowFillIndex": {
+                                            "description": "Shadow fill of the distant area.",
+                                            "type": "integer"
+                                        },
+                                        "distantAreaShadowFillPen": {
+                                            "description": "Shadow fill pen of the distant area.",
+                                            "type": "integer"
+                                        },
+                                        "distantAreaShadowFillBackgroundPen": {
+                                            "description": "Shadow fill background pen of the distant area.",
+                                            "type": "integer"
+                                        },
+                                        "distantAreaUseUncutSurfFill": {
+                                            "description": "Fill the uncut surfaces of the distant area.",
+                                            "type": "boolean"
+                                        },
+                                        "distantAreaUncutSurfFillType": {
+                                            "description": "How the uncut surfaces of the distant area are filled.",
+                                            "type": "string"
+                                        },
+                                        "distantAreaUncutSurfBackgroundPen": {
+                                            "description": "Pen of the distant area uncut surface fill when PenColor.",
+                                            "type": "integer"
+                                        },
+                                        "boundaryDisplay": {
+                                            "description": "Boundary contours of the uncut elements.",
+                                            "type": "string"
+                                        },
+                                        "boundaryPen": {
+                                            "description": "Pen of overridden boundary contours.",
+                                            "type": "integer"
+                                        },
+                                        "boundaryLineTypeIndex": {
+                                            "description": "Line type of overridden boundary contours.",
+                                            "type": "integer"
+                                        },
+                                        "storyLevelAppearance": {
+                                            "description": "Story level lines: not shown, on screen only, or on screen and output.",
+                                            "type": "string"
+                                        },
+                                        "storyLevelLineOn": {
+                                            "description": "Story level line is on.",
+                                            "type": "boolean"
+                                        },
+                                        "storyLevelLineTypeIndex": {
+                                            "description": "Line type of the story level lines.",
+                                            "type": "integer"
+                                        },
+                                        "storyLevelLinePen": {
+                                            "description": "Pen of the story level lines.",
+                                            "type": "integer"
+                                        },
+                                        "storyLevelMarkerPen": {
+                                            "description": "Pen of the story level markers (when not storyLevelUseSymbolPens).",
+                                            "type": "integer"
+                                        },
+                                        "storyLevelUseSymbolPens": {
+                                            "description": "Story level markers use their own pens.",
+                                            "type": "boolean"
+                                        },
+                                        "storyLevelLeftMarkerOn": {
+                                            "description": "Story level marker on the left.",
+                                            "type": "boolean"
+                                        },
+                                        "storyLevelRightMarkerOn": {
+                                            "description": "Story level marker on the right.",
+                                            "type": "boolean"
+                                        },
+                                        "storyLevelLeftMarkerOffset": {
+                                            "description": "Left extension of the story level line.",
+                                            "type": "number"
+                                        },
+                                        "storyLevelRightMarkerOffset": {
+                                            "description": "Right extension of the story level line.",
+                                            "type": "number"
+                                        },
+                                        "storyLevelMarkerFont": {
+                                            "description": "Font index of the story level marker.",
+                                            "type": "integer"
+                                        },
+                                        "storyLevelMarkerFaceBits": {
+                                            "description": "Text style bits of the story level marker.",
+                                            "type": "integer"
+                                        },
+                                        "storyLevelMarkerTextSize": {
+                                            "description": "Text size of the story level marker [mm].",
+                                            "type": "number"
+                                        },
+                                        "storyLevelMarkerSize": {
+                                            "description": "Size of the story level marker [mm].",
+                                            "type": "number"
+                                        },
+                                        "intendedPlanConnection": {
+                                            "description": "Status of the view: Online (auto rebuild), Offline, or Drawing (exploded 2D).",
+                                            "type": "string"
+                                        },
+                                        "currentPlanConnection": {
+                                            "description": "Status of the opened view window. (read only)",
+                                            "type": "string"
+                                        },
+                                        "drawingModeOn": {
+                                            "description": "The view is in drawing mode.",
+                                            "type": "boolean"
+                                        },
+                                        "active": {
+                                            "description": "The segment is active (not turned off).",
+                                            "type": "boolean"
+                                        },
+                                        "solidOperationsOnZones": {
+                                            "description": "Interior elevations: solid operations on zones.",
+                                            "type": "boolean"
+                                        },
+                                        "excludeBlockingWalls": {
+                                            "description": "Interior elevations: exclude view blocking walls.",
+                                            "type": "boolean"
+                                        },
+                                        "showCutElements": {
+                                            "description": "Interior elevations: show cut elements.",
+                                            "type": "boolean"
+                                        },
+                                        "byLimitLines": {
+                                            "description": "Interior elevations: relevant elements only by limit lines.",
+                                            "type": "boolean"
+                                        },
+                                        "interiorElevationCreationHorizontalOffset": {
+                                            "description": "Interior elevations: creation only.",
+                                            "type": "number"
+                                        },
+                                        "interiorElevationCreationDepth": {
+                                            "description": "Interior elevations: creation only.",
+                                            "type": "number"
+                                        },
+                                        "beginMarkerId": {
+                                            "description": "Element guid of the marker object at the begin point. (read only)",
+                                            "type": "string"
+                                        },
+                                        "middleMarkerId": {
+                                            "description": "Element guid of the marker object in the middle. (read only)",
+                                            "type": "string"
+                                        },
+                                        "endMarkerId": {
+                                            "description": "Element guid of the marker object at the end point. (read only)",
+                                            "type": "string"
+                                        },
+                                        "storyLevelMarkerId": {
+                                            "description": "Element guid of the story level marker object. (read only)",
+                                            "type": "string"
+                                        },
+                                        "sourceMarker": {
+                                            "description": "The segment is a source marker. (read only)",
+                                            "type": "boolean"
+                                        },
+                                        "windowOpened": {
+                                            "description": "The view window is open. (read only)",
+                                            "type": "boolean"
+                                        },
+                                        "mainCoordCount": {
+                                            "description": "Number of main line coordinates. (read only)",
+                                            "type": "integer"
+                                        },
+                                        "distantCoordCount": {
+                                            "description": "Number of distant area line coordinates. (read only)",
+                                            "type": "integer"
+                                        },
+                                        "depthCoordCount": {
+                                            "description": "Number of depth line coordinates. (read only)",
+                                            "type": "integer"
+                                        },
+                                        "databaseUnId": {
+                                            "description": "Guid (elemSetId) of the view database of this segment. (read only)",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "required": [
+                            "elementId",
+                            "elementType",
+                            "settings"
+                        ]
+                    },
+                    {
+                        "$ref": "#/ErrorItem"
+                    }
+                ]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "cutPlanes"
+    ]
+}
+            },{
+                "name": "ModifyCutPlanes",
+                "version": "1.7.5",
+                "description": "Modifies Section, Elevation and Interior Elevation elements: any setting GetCutPlaneDetails returns (reference ID, name, pens, ranges, uncut surface fills, story level lines, linkData = what the marker shows), the marker type (libraryPartName) and marker GDL parameters, the story level marker and the interior elevation common marker. Reports fields that Archicad did not keep in notApplied; the element may get a new guid.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "cutPlanes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "settings": {
+                        "description": "Any of the section/elevation settings (GetCutPlaneDetails settings). For interior elevations the interior elevation fields; settings.segment goes to the segment(s) chosen by segmentIndex.",
+                        "type": "object"
+                    },
+                    "segmentIndex": {
+                        "type": "integer",
+                        "description": "Interior elevations: the segment settings.segment changes (from 0). Missing = all segments."
+                    },
+                    "marker": {
+                        "type": "object",
+                        "description": "Marker object change: another library part (the marker type) and/or GDL parameters of the marker (name or index + value, as SetMarkerParametersOfElements).",
+                        "properties": {
+                            "libraryPartName": {
+                                "type": "string",
+                                "description": "Name of the marker library part to use (e.g. a section marker object of the loaded library)."
+                            },
+                            "parameters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "index": {
+                                            "type": "integer"
+                                        },
+                                        "value": {}
+                                    },
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "storyLevelMarker": {
+                        "type": "object",
+                        "description": "Marker object change: another library part (the marker type) and/or GDL parameters of the marker (name or index + value, as SetMarkerParametersOfElements).",
+                        "properties": {
+                            "libraryPartName": {
+                                "type": "string",
+                                "description": "Name of the marker library part to use (e.g. a section marker object of the loaded library)."
+                            },
+                            "parameters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "index": {
+                                            "type": "integer"
+                                        },
+                                        "value": {}
+                                    },
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "commonMarker": {
+                        "type": "object",
+                        "description": "Marker object change: another library part (the marker type) and/or GDL parameters of the marker (name or index + value, as SetMarkerParametersOfElements).",
+                        "properties": {
+                            "libraryPartName": {
+                                "type": "string",
+                                "description": "Name of the marker library part to use (e.g. a section marker object of the loaded library)."
+                            },
+                            "parameters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "index": {
+                                            "type": "integer"
+                                        },
+                                        "value": {}
+                                    },
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "value"
+                                    ]
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "elementId"
+                ]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "cutPlanes"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "results": {
+            "type": "array",
+            "description": "Per item: elementId (Archicad may give the element a new guid when its markers change), notApplied (fields that did not read back as written), or error.",
+            "items": {
+                "type": "object"
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "results"
+    ]
+}
+            },{
+                "name": "GetCutPlaneDefaults",
+                "version": "1.7.5",
+                "description": "Gets the default settings of the Section, Elevation or Interior Elevation tool with its default markers (library part and parameters).",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "type": {
+            "type": "string",
+            "enum": [
+                "Section",
+                "Elevation",
+                "InteriorElevation"
+            ],
+            "description": "Which tool's defaults."
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "type"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "settings (as GetCutPlaneDetails) and the default marker, storyLevelMarker (and commonMarker) with libPart and parameters."
+}
+            },{
+                "name": "SetCutPlaneDefaults",
+                "version": "1.7.5",
+                "description": "Sets the default settings of the Section, Elevation or Interior Elevation tool, including the default marker type and marker parameters.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "type": {
+            "type": "string",
+            "enum": [
+                "Section",
+                "Elevation",
+                "InteriorElevation"
+            ],
+            "description": "Which tool's defaults."
+        },
+        "settings": {
+            "type": "object",
+            "description": "Any of the settings (as GetCutPlaneDefaults)."
+        },
+        "marker": {
+            "type": "object",
+            "description": "Marker object change: another library part (the marker type) and/or GDL parameters of the marker (name or index + value, as SetMarkerParametersOfElements).",
+            "properties": {
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "Name of the marker library part to use (e.g. a section marker object of the loaded library)."
+                },
+                "parameters": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "index": {
+                                "type": "integer"
+                            },
+                            "value": {}
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "value"
+                        ]
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "storyLevelMarker": {
+            "type": "object",
+            "description": "Marker object change: another library part (the marker type) and/or GDL parameters of the marker (name or index + value, as SetMarkerParametersOfElements).",
+            "properties": {
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "Name of the marker library part to use (e.g. a section marker object of the loaded library)."
+                },
+                "parameters": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "index": {
+                                "type": "integer"
+                            },
+                            "value": {}
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "value"
+                        ]
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "commonMarker": {
+            "type": "object",
+            "description": "Marker object change: another library part (the marker type) and/or GDL parameters of the marker (name or index + value, as SetMarkerParametersOfElements).",
+            "properties": {
+                "libraryPartName": {
+                    "type": "string",
+                    "description": "Name of the marker library part to use (e.g. a section marker object of the loaded library)."
+                },
+                "parameters": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "index": {
+                                "type": "integer"
+                            },
+                            "value": {}
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "value"
+                        ]
+                    }
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "type"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "success, or error; notApplied lists fields that did not read back as written."
+}
+            },{
+                "name": "GetDimensionPreferences",
+                "version": "1.7.5",
+                "description": "Gets the dimension preferences (Options > Project Preferences > Dimensions): unit, decimals (rounding), extra accuracy (small 5), zero handling of linear, angle, radial, level, elevation, door/window, sill height and area dimensions, and the list of the project's dimension standards with their values.",
+                "inputScheme": null,
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "current": {
+            "type": "object",
+            "properties": {
+                "standardIndex": {
+                    "description": "Index of the dimension standard the settings belong to (see standards).",
+                    "type": "integer"
+                },
+                "linear": {
+                    "description": "Linear dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Length unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4): the rounding of metric values.",
+                            "type": "integer"
+                        },
+                        "extraAccuracy": {
+                            "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                            "type": "string"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        },
+                        "roundInch": {
+                            "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                            "type": "integer"
+                        },
+                        "showZeroWhole": {
+                            "description": "Show the zero whole value (imperial).",
+                            "type": "boolean"
+                        },
+                        "showZeroInch": {
+                            "description": "Show zero inches (imperial).",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "angle": {
+                    "description": "Angle dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Angle unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4).",
+                            "type": "integer"
+                        },
+                        "accuracy": {
+                            "description": "Precision of degree/minute/second units.",
+                            "type": "integer"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "radial": {
+                    "description": "Radial dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Length unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4): the rounding of metric values.",
+                            "type": "integer"
+                        },
+                        "extraAccuracy": {
+                            "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                            "type": "string"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        },
+                        "roundInch": {
+                            "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                            "type": "integer"
+                        },
+                        "showZeroWhole": {
+                            "description": "Show the zero whole value (imperial).",
+                            "type": "boolean"
+                        },
+                        "showZeroInch": {
+                            "description": "Show zero inches (imperial).",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "level": {
+                    "description": "Level dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Length unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4): the rounding of metric values.",
+                            "type": "integer"
+                        },
+                        "extraAccuracy": {
+                            "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                            "type": "string"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        },
+                        "roundInch": {
+                            "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                            "type": "integer"
+                        },
+                        "showZeroWhole": {
+                            "description": "Show the zero whole value (imperial).",
+                            "type": "boolean"
+                        },
+                        "showZeroInch": {
+                            "description": "Show zero inches (imperial).",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "elevation": {
+                    "description": "Elevation dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Length unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4): the rounding of metric values.",
+                            "type": "integer"
+                        },
+                        "extraAccuracy": {
+                            "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                            "type": "string"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        },
+                        "roundInch": {
+                            "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                            "type": "integer"
+                        },
+                        "showZeroWhole": {
+                            "description": "Show the zero whole value (imperial).",
+                            "type": "boolean"
+                        },
+                        "showZeroInch": {
+                            "description": "Show zero inches (imperial).",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "doorWindow": {
+                    "description": "Door/window dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Length unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4): the rounding of metric values.",
+                            "type": "integer"
+                        },
+                        "extraAccuracy": {
+                            "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                            "type": "string"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        },
+                        "roundInch": {
+                            "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                            "type": "integer"
+                        },
+                        "showZeroWhole": {
+                            "description": "Show the zero whole value (imperial).",
+                            "type": "boolean"
+                        },
+                        "showZeroInch": {
+                            "description": "Show zero inches (imperial).",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "sillHeight": {
+                    "description": "Sill (parapet) height dimensions.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Length unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4): the rounding of metric values.",
+                            "type": "integer"
+                        },
+                        "extraAccuracy": {
+                            "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                            "type": "string"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        },
+                        "roundInch": {
+                            "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                            "type": "integer"
+                        },
+                        "showZeroWhole": {
+                            "description": "Show the zero whole value (imperial).",
+                            "type": "boolean"
+                        },
+                        "showZeroInch": {
+                            "description": "Show zero inches (imperial).",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "area": {
+                    "description": "Area calculation.",
+                    "type": "object",
+                    "properties": {
+                        "unit": {
+                            "description": "Area unit.",
+                            "type": "string"
+                        },
+                        "decimals": {
+                            "description": "Number of decimals (0..4).",
+                            "type": "integer"
+                        },
+                        "hideZeroDecimals": {
+                            "description": "Hide zero decimals.",
+                            "type": "boolean"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "standards": {
+            "type": "array",
+            "description": "The dimension standards of the project (Options > Project Preferences > Dimensions).",
+            "items": {
+                "type": "object"
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "current",
+        "standards"
+    ]
+}
+            },{
+                "name": "SetDimensionPreferences",
+                "version": "1.7.5",
+                "description": "Sets the dimension preferences: select a dimension standard by index or name and/or change any unit, decimals, extra accuracy or zero setting. Reports fields that did not apply in notApplied.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "standardName": {
+            "type": "string",
+            "description": "Select the dimension standard by name (its values are loaded first, then the given fields applied)."
+        },
+        "standardIndex": {
+            "description": "Index of the dimension standard the settings belong to (see standards).",
+            "type": "integer"
+        },
+        "linear": {
+            "description": "Linear dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Length unit.",
+                    "type": "string",
+                    "enum": [
+                        "Meter",
+                        "Decimeter",
+                        "Centimeter",
+                        "Millimeter",
+                        "FootFracInch",
+                        "FootDecInch",
+                        "DecFoot",
+                        "FracInch",
+                        "DecInch",
+                        "KiloMeter",
+                        "Yard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4): the rounding of metric values.",
+                    "type": "integer"
+                },
+                "extraAccuracy": {
+                    "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "Small5",
+                        "Small25",
+                        "Small1",
+                        "Small01",
+                        "Fractions"
+                    ]
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                },
+                "roundInch": {
+                    "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                    "type": "integer"
+                },
+                "showZeroWhole": {
+                    "description": "Show the zero whole value (imperial).",
+                    "type": "boolean"
+                },
+                "showZeroInch": {
+                    "description": "Show zero inches (imperial).",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        },
+        "angle": {
+            "description": "Angle dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Angle unit.",
+                    "type": "string",
+                    "enum": [
+                        "DecimalDegree",
+                        "DegreeMinSec",
+                        "Grad",
+                        "Radian",
+                        "Surveyors"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4).",
+                    "type": "integer"
+                },
+                "accuracy": {
+                    "description": "Precision of degree/minute/second units.",
+                    "type": "integer"
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "radial": {
+            "description": "Radial dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Length unit.",
+                    "type": "string",
+                    "enum": [
+                        "Meter",
+                        "Decimeter",
+                        "Centimeter",
+                        "Millimeter",
+                        "FootFracInch",
+                        "FootDecInch",
+                        "DecFoot",
+                        "FracInch",
+                        "DecInch",
+                        "KiloMeter",
+                        "Yard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4): the rounding of metric values.",
+                    "type": "integer"
+                },
+                "extraAccuracy": {
+                    "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "Small5",
+                        "Small25",
+                        "Small1",
+                        "Small01",
+                        "Fractions"
+                    ]
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                },
+                "roundInch": {
+                    "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                    "type": "integer"
+                },
+                "showZeroWhole": {
+                    "description": "Show the zero whole value (imperial).",
+                    "type": "boolean"
+                },
+                "showZeroInch": {
+                    "description": "Show zero inches (imperial).",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        },
+        "level": {
+            "description": "Level dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Length unit.",
+                    "type": "string",
+                    "enum": [
+                        "Meter",
+                        "Decimeter",
+                        "Centimeter",
+                        "Millimeter",
+                        "FootFracInch",
+                        "FootDecInch",
+                        "DecFoot",
+                        "FracInch",
+                        "DecInch",
+                        "KiloMeter",
+                        "Yard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4): the rounding of metric values.",
+                    "type": "integer"
+                },
+                "extraAccuracy": {
+                    "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "Small5",
+                        "Small25",
+                        "Small1",
+                        "Small01",
+                        "Fractions"
+                    ]
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                },
+                "roundInch": {
+                    "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                    "type": "integer"
+                },
+                "showZeroWhole": {
+                    "description": "Show the zero whole value (imperial).",
+                    "type": "boolean"
+                },
+                "showZeroInch": {
+                    "description": "Show zero inches (imperial).",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        },
+        "elevation": {
+            "description": "Elevation dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Length unit.",
+                    "type": "string",
+                    "enum": [
+                        "Meter",
+                        "Decimeter",
+                        "Centimeter",
+                        "Millimeter",
+                        "FootFracInch",
+                        "FootDecInch",
+                        "DecFoot",
+                        "FracInch",
+                        "DecInch",
+                        "KiloMeter",
+                        "Yard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4): the rounding of metric values.",
+                    "type": "integer"
+                },
+                "extraAccuracy": {
+                    "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "Small5",
+                        "Small25",
+                        "Small1",
+                        "Small01",
+                        "Fractions"
+                    ]
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                },
+                "roundInch": {
+                    "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                    "type": "integer"
+                },
+                "showZeroWhole": {
+                    "description": "Show the zero whole value (imperial).",
+                    "type": "boolean"
+                },
+                "showZeroInch": {
+                    "description": "Show zero inches (imperial).",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        },
+        "doorWindow": {
+            "description": "Door/window dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Length unit.",
+                    "type": "string",
+                    "enum": [
+                        "Meter",
+                        "Decimeter",
+                        "Centimeter",
+                        "Millimeter",
+                        "FootFracInch",
+                        "FootDecInch",
+                        "DecFoot",
+                        "FracInch",
+                        "DecInch",
+                        "KiloMeter",
+                        "Yard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4): the rounding of metric values.",
+                    "type": "integer"
+                },
+                "extraAccuracy": {
+                    "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "Small5",
+                        "Small25",
+                        "Small1",
+                        "Small01",
+                        "Fractions"
+                    ]
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                },
+                "roundInch": {
+                    "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                    "type": "integer"
+                },
+                "showZeroWhole": {
+                    "description": "Show the zero whole value (imperial).",
+                    "type": "boolean"
+                },
+                "showZeroInch": {
+                    "description": "Show zero inches (imperial).",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        },
+        "sillHeight": {
+            "description": "Sill (parapet) height dimensions.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Length unit.",
+                    "type": "string",
+                    "enum": [
+                        "Meter",
+                        "Decimeter",
+                        "Centimeter",
+                        "Millimeter",
+                        "FootFracInch",
+                        "FootDecInch",
+                        "DecFoot",
+                        "FracInch",
+                        "DecInch",
+                        "KiloMeter",
+                        "Yard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4): the rounding of metric values.",
+                    "type": "integer"
+                },
+                "extraAccuracy": {
+                    "description": "Extra accuracy shown as small digits after the decimals (Small5 = small 5 for half units).",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "Small5",
+                        "Small25",
+                        "Small1",
+                        "Small01",
+                        "Fractions"
+                    ]
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                },
+                "roundInch": {
+                    "description": "Fractional inch rounding (1, 2, 4, 8, 16, 32, 64); imperial units only.",
+                    "type": "integer"
+                },
+                "showZeroWhole": {
+                    "description": "Show the zero whole value (imperial).",
+                    "type": "boolean"
+                },
+                "showZeroInch": {
+                    "description": "Show zero inches (imperial).",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        },
+        "area": {
+            "description": "Area calculation.",
+            "type": "object",
+            "properties": {
+                "unit": {
+                    "description": "Area unit.",
+                    "type": "string",
+                    "enum": [
+                        "SquareMeter",
+                        "SquareKiloMeter",
+                        "SquareDeciMeter",
+                        "SquareCentimeter",
+                        "SquareMillimeter",
+                        "SquareFoot",
+                        "SquareInch",
+                        "SquareYard"
+                    ]
+                },
+                "decimals": {
+                    "description": "Number of decimals (0..4).",
+                    "type": "integer"
+                },
+                "hideZeroDecimals": {
+                    "description": "Hide zero decimals.",
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "current (as GetDimensionPreferences), notApplied when a field did not read back as written."
+}
+            },{
+                "name": "GetDimensionDetails",
+                "version": "1.7.5",
+                "description": "Gets every setting of the given linear dimension elements (pens, text, marker, witness lines, layout, elevation options) and of each witness point (witness form and length/gap, text).",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "elements": {
+            "$ref": "#/Elements"
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "elements"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "dimensions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "properties": {
+                            "linePen": {
+                                "description": "Pen of the dimension line.",
+                                "type": "integer"
+                            },
+                            "textPosition": {
+                                "description": "Text above, in, or below the dimension line.",
+                                "type": "string"
+                            },
+                            "textDirection": {
+                                "description": "Text orientation.",
+                                "type": "string"
+                            },
+                            "appearance": {
+                                "description": "Linear, cumulative or elevation dimension.",
+                                "type": "string"
+                            },
+                            "detailedHoleDimension": {
+                                "description": "Detailed opening dimension.",
+                                "type": "boolean"
+                            },
+                            "nominalHoleDimension": {
+                                "description": "Nominal height for door/window dimension.",
+                                "type": "integer"
+                            },
+                            "compositeWallDimensionBits": {
+                                "description": "Composite wall dimension bits (total 1, core 2, reference line 4, manual 16).",
+                                "type": "integer"
+                            },
+                            "defaultStatic": {
+                                "description": "Static dimension (default).",
+                                "type": "boolean"
+                            },
+                            "defaultWitnessForm": {
+                                "description": "Default witness line: None, Small (short tick), Large (witness line of fixed length = defaultWitnessValue), Fix (dynamic length with gap = defaultWitnessValue).",
+                                "type": "string"
+                            },
+                            "defaultWitnessValue": {
+                                "description": "Default witness length (Large) or gap (Fix) [mm].",
+                                "type": "number"
+                            },
+                            "defaultNote": {
+                                "description": "Default text settings.",
+                                "type": "object",
+                                "properties": {
+                                    "pen": {
+                                        "description": "Text pen.",
+                                        "type": "integer"
+                                    },
+                                    "font": {
+                                        "description": "Font index.",
+                                        "type": "integer"
+                                    },
+                                    "layerIndex": {
+                                        "description": "Layer of the text.",
+                                        "type": "integer"
+                                    },
+                                    "size": {
+                                        "description": "Text size [mm].",
+                                        "type": "number"
+                                    },
+                                    "angle": {
+                                        "description": "Text angle.",
+                                        "type": "number"
+                                    },
+                                    "position": {
+                                        "description": "Text position.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "content": {
+                                        "description": "Text content (when contentType is Custom).",
+                                        "type": "string"
+                                    },
+                                    "contentType": {
+                                        "description": "Measured value or custom text.",
+                                        "type": "string"
+                                    },
+                                    "fixedPosition": {
+                                        "description": "The text has a fixed position.",
+                                        "type": "boolean"
+                                    },
+                                    "faceBits": {
+                                        "description": "Text style bits (bold 1, italic 2, underline 4).",
+                                        "type": "integer"
+                                    },
+                                    "opaque": {
+                                        "description": "Opaque background.",
+                                        "type": "boolean"
+                                    },
+                                    "frame": {
+                                        "description": "Frame around the text.",
+                                        "type": "boolean"
+                                    },
+                                    "backgroundPen": {
+                                        "description": "Background pen.",
+                                        "type": "integer"
+                                    },
+                                    "framePen": {
+                                        "description": "Frame pen.",
+                                        "type": "integer"
+                                    },
+                                    "useLeaderLine": {
+                                        "description": "Use a leader line.",
+                                        "type": "boolean"
+                                    },
+                                    "anchorAtTextEnd": {
+                                        "description": "Leader line anchored at the text end.",
+                                        "type": "boolean"
+                                    },
+                                    "leaderBegin": {
+                                        "description": "Leader line begin.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "leaderMiddle": {
+                                        "description": "Leader line middle.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "leaderEnd": {
+                                        "description": "Leader line end.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "marker": {
+                                "description": "Dimension marker.",
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "description": "Dimension marker type.",
+                                        "type": "string"
+                                    },
+                                    "pen": {
+                                        "description": "Marker pen.",
+                                        "type": "integer"
+                                    },
+                                    "size": {
+                                        "description": "Marker size [mm].",
+                                        "type": "number"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "elevationMarkerForm": {
+                                "description": "Elevation dimension marker type.",
+                                "type": "integer"
+                            },
+                            "elevationArrowAngle": {
+                                "description": "Elevation dimension arrow angle.",
+                                "type": "integer"
+                            },
+                            "elevationArrowFill": {
+                                "description": "Elevation dimension arrow filled.",
+                                "type": "boolean"
+                            },
+                            "elevationArrowUp": {
+                                "description": "Elevation dimension arrow up.",
+                                "type": "boolean"
+                            },
+                            "elevationNeedPlus": {
+                                "description": "Elevation dimension shows the + sign.",
+                                "type": "boolean"
+                            },
+                            "elevationOrigin": {
+                                "description": "Origin of elevation dimensions.",
+                                "type": "string"
+                            },
+                            "circleLevelDimensionFill": {
+                                "description": "Fill of circle level dimension markers.",
+                                "type": "string"
+                            },
+                            "horizontalText": {
+                                "description": "Horizontal text.",
+                                "type": "boolean"
+                            },
+                            "onlyDimensionText": {
+                                "description": "Show only the dimension text.",
+                                "type": "boolean"
+                            },
+                            "layout": {
+                                "description": "Text layout of crowded dimensions.",
+                                "type": "string"
+                            },
+                            "pushNeighborEnabled": {
+                                "description": "Push neighbouring texts.",
+                                "type": "boolean"
+                            },
+                            "placeUnderEnabled": {
+                                "description": "Place texts under.",
+                                "type": "boolean"
+                            },
+                            "advanced": {
+                                "description": "Advanced layout.",
+                                "type": "boolean"
+                            },
+                            "clipOtherSide": {
+                                "description": "Clip the other side.",
+                                "type": "boolean"
+                            },
+                            "textFillOrder": {
+                                "description": "Text fill and contour under or above the dimension line.",
+                                "type": "string"
+                            },
+                            "usedIn3D": {
+                                "description": "Dimension of 3D points. (read only)",
+                                "type": "boolean"
+                            },
+                            "dimElemCount": {
+                                "description": "Number of witness points. (read only)",
+                                "type": "integer"
+                            },
+                            "referencePoint": {
+                                "description": "Reference point of the dimension line. (read only)",
+                                "type": "object",
+                                "properties": {
+                                    "x": {
+                                        "type": "number"
+                                    },
+                                    "y": {
+                                        "type": "number"
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "x",
+                                    "y"
+                                ]
+                            },
+                            "layerIndex": {
+                                "description": "Layer attribute index.",
+                                "type": "integer"
+                            },
+                            "floorIndex": {
+                                "description": "Home story index. (read only)",
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "dimElems": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "witnessForm": {
+                                    "description": "Witness line of this point: None, Small, Large (fixed length = witnessValue), Fix (dynamic, gap = witnessValue).",
+                                    "type": "string"
+                                },
+                                "witnessValue": {
+                                    "description": "Witness length (Large) or gap (Fix) [mm].",
+                                    "type": "number"
+                                },
+                                "fixedPosition": {
+                                    "description": "Text has a fixed position.",
+                                    "type": "boolean"
+                                },
+                                "note": {
+                                    "description": "Text of this dimension value.",
+                                    "type": "object",
+                                    "properties": {
+                                        "pen": {
+                                            "description": "Text pen.",
+                                            "type": "integer"
+                                        },
+                                        "font": {
+                                            "description": "Font index.",
+                                            "type": "integer"
+                                        },
+                                        "layerIndex": {
+                                            "description": "Layer of the text.",
+                                            "type": "integer"
+                                        },
+                                        "size": {
+                                            "description": "Text size [mm].",
+                                            "type": "number"
+                                        },
+                                        "angle": {
+                                            "description": "Text angle.",
+                                            "type": "number"
+                                        },
+                                        "position": {
+                                            "description": "Text position.",
+                                            "type": "object",
+                                            "properties": {
+                                                "x": {
+                                                    "type": "number"
+                                                },
+                                                "y": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "x",
+                                                "y"
+                                            ]
+                                        },
+                                        "content": {
+                                            "description": "Text content (when contentType is Custom).",
+                                            "type": "string"
+                                        },
+                                        "contentType": {
+                                            "description": "Measured value or custom text.",
+                                            "type": "string"
+                                        },
+                                        "fixedPosition": {
+                                            "description": "The text has a fixed position.",
+                                            "type": "boolean"
+                                        },
+                                        "faceBits": {
+                                            "description": "Text style bits (bold 1, italic 2, underline 4).",
+                                            "type": "integer"
+                                        },
+                                        "opaque": {
+                                            "description": "Opaque background.",
+                                            "type": "boolean"
+                                        },
+                                        "frame": {
+                                            "description": "Frame around the text.",
+                                            "type": "boolean"
+                                        },
+                                        "backgroundPen": {
+                                            "description": "Background pen.",
+                                            "type": "integer"
+                                        },
+                                        "framePen": {
+                                            "description": "Frame pen.",
+                                            "type": "integer"
+                                        },
+                                        "useLeaderLine": {
+                                            "description": "Use a leader line.",
+                                            "type": "boolean"
+                                        },
+                                        "anchorAtTextEnd": {
+                                            "description": "Leader line anchored at the text end.",
+                                            "type": "boolean"
+                                        },
+                                        "leaderBegin": {
+                                            "description": "Leader line begin.",
+                                            "type": "object",
+                                            "properties": {
+                                                "x": {
+                                                    "type": "number"
+                                                },
+                                                "y": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "x",
+                                                "y"
+                                            ]
+                                        },
+                                        "leaderMiddle": {
+                                            "description": "Leader line middle.",
+                                            "type": "object",
+                                            "properties": {
+                                                "x": {
+                                                    "type": "number"
+                                                },
+                                                "y": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "x",
+                                                "y"
+                                            ]
+                                        },
+                                        "leaderEnd": {
+                                            "description": "Leader line end.",
+                                            "type": "object",
+                                            "properties": {
+                                                "x": {
+                                                    "type": "number"
+                                                },
+                                                "y": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "x",
+                                                "y"
+                                            ]
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "position": {
+                                    "description": "Text position. (read only)",
+                                    "type": "object",
+                                    "properties": {
+                                        "x": {
+                                            "type": "number"
+                                        },
+                                        "y": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "x",
+                                        "y"
+                                    ]
+                                },
+                                "measuredValue": {
+                                    "description": "Measured value. (read only)",
+                                    "type": "number"
+                                },
+                                "location": {
+                                    "description": "Witness point. (read only)",
+                                    "type": "object"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "dimensions"
+    ]
+}
+            },{
+                "name": "ModifyDimensions",
+                "version": "1.7.5",
+                "description": "Modifies linear dimension elements: any dimension setting, and the witness lines and texts of all or single witness points (e.g. witnessForm Large with witnessValue for fixed length witness lines). Reports fields that did not apply in notApplied.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "dimensions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "settings": {
+                        "description": "Any of the dimension settings.",
+                        "type": "object",
+                        "properties": {
+                            "linePen": {
+                                "description": "Pen of the dimension line.",
+                                "type": "integer"
+                            },
+                            "textPosition": {
+                                "description": "Text above, in, or below the dimension line.",
+                                "type": "string",
+                                "enum": [
+                                    "Above",
+                                    "In",
+                                    "Below"
+                                ]
+                            },
+                            "textDirection": {
+                                "description": "Text orientation.",
+                                "type": "string",
+                                "enum": [
+                                    "Parallel",
+                                    "Horizontal",
+                                    "Vertical",
+                                    "General",
+                                    "Radial",
+                                    "ArcDim",
+                                    "Perpendicular"
+                                ]
+                            },
+                            "appearance": {
+                                "description": "Linear, cumulative or elevation dimension.",
+                                "type": "string",
+                                "enum": [
+                                    "Normal",
+                                    "Cumulative",
+                                    "CumulativeSingleValue",
+                                    "Elevation"
+                                ]
+                            },
+                            "detailedHoleDimension": {
+                                "description": "Detailed opening dimension.",
+                                "type": "boolean"
+                            },
+                            "nominalHoleDimension": {
+                                "description": "Nominal height for door/window dimension.",
+                                "type": "integer"
+                            },
+                            "compositeWallDimensionBits": {
+                                "description": "Composite wall dimension bits (total 1, core 2, reference line 4, manual 16).",
+                                "type": "integer"
+                            },
+                            "defaultStatic": {
+                                "description": "Static dimension (default).",
+                                "type": "boolean"
+                            },
+                            "defaultWitnessForm": {
+                                "description": "Default witness line: None, Small (short tick), Large (witness line of fixed length = defaultWitnessValue), Fix (dynamic length with gap = defaultWitnessValue).",
+                                "type": "string",
+                                "enum": [
+                                    "None",
+                                    "Small",
+                                    "Large",
+                                    "Fix"
+                                ]
+                            },
+                            "defaultWitnessValue": {
+                                "description": "Default witness length (Large) or gap (Fix) [mm].",
+                                "type": "number"
+                            },
+                            "defaultNote": {
+                                "description": "Default text settings.",
+                                "type": "object",
+                                "properties": {
+                                    "pen": {
+                                        "description": "Text pen.",
+                                        "type": "integer"
+                                    },
+                                    "font": {
+                                        "description": "Font index.",
+                                        "type": "integer"
+                                    },
+                                    "layerIndex": {
+                                        "description": "Layer of the text.",
+                                        "type": "integer"
+                                    },
+                                    "size": {
+                                        "description": "Text size [mm].",
+                                        "type": "number"
+                                    },
+                                    "angle": {
+                                        "description": "Text angle.",
+                                        "type": "number"
+                                    },
+                                    "position": {
+                                        "description": "Text position.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "content": {
+                                        "description": "Text content (when contentType is Custom).",
+                                        "type": "string"
+                                    },
+                                    "contentType": {
+                                        "description": "Measured value or custom text.",
+                                        "type": "string",
+                                        "enum": [
+                                            "Measured",
+                                            "Custom"
+                                        ]
+                                    },
+                                    "fixedPosition": {
+                                        "description": "The text has a fixed position.",
+                                        "type": "boolean"
+                                    },
+                                    "faceBits": {
+                                        "description": "Text style bits (bold 1, italic 2, underline 4).",
+                                        "type": "integer"
+                                    },
+                                    "opaque": {
+                                        "description": "Opaque background.",
+                                        "type": "boolean"
+                                    },
+                                    "frame": {
+                                        "description": "Frame around the text.",
+                                        "type": "boolean"
+                                    },
+                                    "backgroundPen": {
+                                        "description": "Background pen.",
+                                        "type": "integer"
+                                    },
+                                    "framePen": {
+                                        "description": "Frame pen.",
+                                        "type": "integer"
+                                    },
+                                    "useLeaderLine": {
+                                        "description": "Use a leader line.",
+                                        "type": "boolean"
+                                    },
+                                    "anchorAtTextEnd": {
+                                        "description": "Leader line anchored at the text end.",
+                                        "type": "boolean"
+                                    },
+                                    "leaderBegin": {
+                                        "description": "Leader line begin.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "leaderMiddle": {
+                                        "description": "Leader line middle.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "leaderEnd": {
+                                        "description": "Leader line end.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "marker": {
+                                "description": "Dimension marker.",
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "description": "Dimension marker type.",
+                                        "type": "string",
+                                        "enum": [
+                                            "CrossLine",
+                                            "EmptyCirc",
+                                            "SlashLine",
+                                            "OpenArrow30",
+                                            "ClosArrow30",
+                                            "FullArrow30",
+                                            "SlashLine45",
+                                            "CrossCirc",
+                                            "OpenArrow90",
+                                            "ClosArrow90",
+                                            "FullArrow90",
+                                            "FullCirc",
+                                            "PepitaCirc",
+                                            "BandArrow",
+                                            "OpenArrow60",
+                                            "ClosArrow60",
+                                            "FullArrow60",
+                                            "SlashLine75"
+                                        ]
+                                    },
+                                    "pen": {
+                                        "description": "Marker pen.",
+                                        "type": "integer"
+                                    },
+                                    "size": {
+                                        "description": "Marker size [mm].",
+                                        "type": "number"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "elevationMarkerForm": {
+                                "description": "Elevation dimension marker type.",
+                                "type": "integer"
+                            },
+                            "elevationArrowAngle": {
+                                "description": "Elevation dimension arrow angle.",
+                                "type": "integer"
+                            },
+                            "elevationArrowFill": {
+                                "description": "Elevation dimension arrow filled.",
+                                "type": "boolean"
+                            },
+                            "elevationArrowUp": {
+                                "description": "Elevation dimension arrow up.",
+                                "type": "boolean"
+                            },
+                            "elevationNeedPlus": {
+                                "description": "Elevation dimension shows the + sign.",
+                                "type": "boolean"
+                            },
+                            "elevationOrigin": {
+                                "description": "Origin of elevation dimensions.",
+                                "type": "string",
+                                "enum": [
+                                    "ProjectZero",
+                                    "RefLevel1",
+                                    "RefLevel2",
+                                    "StoredOrigin",
+                                    "Altitude"
+                                ]
+                            },
+                            "circleLevelDimensionFill": {
+                                "description": "Fill of circle level dimension markers.",
+                                "type": "string",
+                                "enum": [
+                                    "EmptyFill",
+                                    "NorthwestBlack",
+                                    "NortheastBlack"
+                                ]
+                            },
+                            "horizontalText": {
+                                "description": "Horizontal text.",
+                                "type": "boolean"
+                            },
+                            "onlyDimensionText": {
+                                "description": "Show only the dimension text.",
+                                "type": "boolean"
+                            },
+                            "layout": {
+                                "description": "Text layout of crowded dimensions.",
+                                "type": "string",
+                                "enum": [
+                                    "Legacy",
+                                    "Flexible",
+                                    "Centered",
+                                    "LayoutOff"
+                                ]
+                            },
+                            "pushNeighborEnabled": {
+                                "description": "Push neighbouring texts.",
+                                "type": "boolean"
+                            },
+                            "placeUnderEnabled": {
+                                "description": "Place texts under.",
+                                "type": "boolean"
+                            },
+                            "advanced": {
+                                "description": "Advanced layout.",
+                                "type": "boolean"
+                            },
+                            "clipOtherSide": {
+                                "description": "Clip the other side.",
+                                "type": "boolean"
+                            },
+                            "textFillOrder": {
+                                "description": "Text fill and contour under or above the dimension line.",
+                                "type": "string",
+                                "enum": [
+                                    "FillAndContourUnderDimLine",
+                                    "FillAndContourAboveDimLine"
+                                ]
+                            },
+                            "layerIndex": {
+                                "description": "Layer attribute index.",
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "allDimElems": {
+                        "description": "Applied to every witness point (e.g. witnessForm Large + witnessValue for fixed length witness lines).",
+                        "type": "object",
+                        "properties": {
+                            "witnessForm": {
+                                "description": "Witness line of this point: None, Small, Large (fixed length = witnessValue), Fix (dynamic, gap = witnessValue).",
+                                "type": "string",
+                                "enum": [
+                                    "None",
+                                    "Small",
+                                    "Large",
+                                    "Fix"
+                                ]
+                            },
+                            "witnessValue": {
+                                "description": "Witness length (Large) or gap (Fix) [mm].",
+                                "type": "number"
+                            },
+                            "fixedPosition": {
+                                "description": "Text has a fixed position.",
+                                "type": "boolean"
+                            },
+                            "note": {
+                                "description": "Text of this dimension value.",
+                                "type": "object",
+                                "properties": {
+                                    "pen": {
+                                        "description": "Text pen.",
+                                        "type": "integer"
+                                    },
+                                    "font": {
+                                        "description": "Font index.",
+                                        "type": "integer"
+                                    },
+                                    "layerIndex": {
+                                        "description": "Layer of the text.",
+                                        "type": "integer"
+                                    },
+                                    "size": {
+                                        "description": "Text size [mm].",
+                                        "type": "number"
+                                    },
+                                    "angle": {
+                                        "description": "Text angle.",
+                                        "type": "number"
+                                    },
+                                    "position": {
+                                        "description": "Text position.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "content": {
+                                        "description": "Text content (when contentType is Custom).",
+                                        "type": "string"
+                                    },
+                                    "contentType": {
+                                        "description": "Measured value or custom text.",
+                                        "type": "string",
+                                        "enum": [
+                                            "Measured",
+                                            "Custom"
+                                        ]
+                                    },
+                                    "fixedPosition": {
+                                        "description": "The text has a fixed position.",
+                                        "type": "boolean"
+                                    },
+                                    "faceBits": {
+                                        "description": "Text style bits (bold 1, italic 2, underline 4).",
+                                        "type": "integer"
+                                    },
+                                    "opaque": {
+                                        "description": "Opaque background.",
+                                        "type": "boolean"
+                                    },
+                                    "frame": {
+                                        "description": "Frame around the text.",
+                                        "type": "boolean"
+                                    },
+                                    "backgroundPen": {
+                                        "description": "Background pen.",
+                                        "type": "integer"
+                                    },
+                                    "framePen": {
+                                        "description": "Frame pen.",
+                                        "type": "integer"
+                                    },
+                                    "useLeaderLine": {
+                                        "description": "Use a leader line.",
+                                        "type": "boolean"
+                                    },
+                                    "anchorAtTextEnd": {
+                                        "description": "Leader line anchored at the text end.",
+                                        "type": "boolean"
+                                    },
+                                    "leaderBegin": {
+                                        "description": "Leader line begin.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "leaderMiddle": {
+                                        "description": "Leader line middle.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    },
+                                    "leaderEnd": {
+                                        "description": "Leader line end.",
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {
+                                                "type": "number"
+                                            },
+                                            "y": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "x",
+                                            "y"
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "dimElems": {
+                        "type": "array",
+                        "description": "Per witness point changes, by index (GetDimensionDetails dimElems).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "index": {
+                                    "type": "integer"
+                                },
+                                "changes": {
+                                    "type": "object",
+                                    "properties": {
+                                        "witnessForm": {
+                                            "description": "Witness line of this point: None, Small, Large (fixed length = witnessValue), Fix (dynamic, gap = witnessValue).",
+                                            "type": "string",
+                                            "enum": [
+                                                "None",
+                                                "Small",
+                                                "Large",
+                                                "Fix"
+                                            ]
+                                        },
+                                        "witnessValue": {
+                                            "description": "Witness length (Large) or gap (Fix) [mm].",
+                                            "type": "number"
+                                        },
+                                        "fixedPosition": {
+                                            "description": "Text has a fixed position.",
+                                            "type": "boolean"
+                                        },
+                                        "note": {
+                                            "description": "Text of this dimension value.",
+                                            "type": "object",
+                                            "properties": {
+                                                "pen": {
+                                                    "description": "Text pen.",
+                                                    "type": "integer"
+                                                },
+                                                "font": {
+                                                    "description": "Font index.",
+                                                    "type": "integer"
+                                                },
+                                                "layerIndex": {
+                                                    "description": "Layer of the text.",
+                                                    "type": "integer"
+                                                },
+                                                "size": {
+                                                    "description": "Text size [mm].",
+                                                    "type": "number"
+                                                },
+                                                "angle": {
+                                                    "description": "Text angle.",
+                                                    "type": "number"
+                                                },
+                                                "position": {
+                                                    "description": "Text position.",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "x": {
+                                                            "type": "number"
+                                                        },
+                                                        "y": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "x",
+                                                        "y"
+                                                    ]
+                                                },
+                                                "content": {
+                                                    "description": "Text content (when contentType is Custom).",
+                                                    "type": "string"
+                                                },
+                                                "contentType": {
+                                                    "description": "Measured value or custom text.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "Measured",
+                                                        "Custom"
+                                                    ]
+                                                },
+                                                "fixedPosition": {
+                                                    "description": "The text has a fixed position.",
+                                                    "type": "boolean"
+                                                },
+                                                "faceBits": {
+                                                    "description": "Text style bits (bold 1, italic 2, underline 4).",
+                                                    "type": "integer"
+                                                },
+                                                "opaque": {
+                                                    "description": "Opaque background.",
+                                                    "type": "boolean"
+                                                },
+                                                "frame": {
+                                                    "description": "Frame around the text.",
+                                                    "type": "boolean"
+                                                },
+                                                "backgroundPen": {
+                                                    "description": "Background pen.",
+                                                    "type": "integer"
+                                                },
+                                                "framePen": {
+                                                    "description": "Frame pen.",
+                                                    "type": "integer"
+                                                },
+                                                "useLeaderLine": {
+                                                    "description": "Use a leader line.",
+                                                    "type": "boolean"
+                                                },
+                                                "anchorAtTextEnd": {
+                                                    "description": "Leader line anchored at the text end.",
+                                                    "type": "boolean"
+                                                },
+                                                "leaderBegin": {
+                                                    "description": "Leader line begin.",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "x": {
+                                                            "type": "number"
+                                                        },
+                                                        "y": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "x",
+                                                        "y"
+                                                    ]
+                                                },
+                                                "leaderMiddle": {
+                                                    "description": "Leader line middle.",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "x": {
+                                                            "type": "number"
+                                                        },
+                                                        "y": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "x",
+                                                        "y"
+                                                    ]
+                                                },
+                                                "leaderEnd": {
+                                                    "description": "Leader line end.",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "x": {
+                                                            "type": "number"
+                                                        },
+                                                        "y": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "x",
+                                                        "y"
+                                                    ]
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "index",
+                                "changes"
+                            ]
+                        }
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "elementId"
+                ]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "dimensions"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "results": {
+            "type": "array",
+            "items": {
+                "type": "object"
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "results"
+    ]
+}
+            },{
+                "name": "GetDimensionDefaults",
+                "version": "1.7.5",
+                "description": "Gets the default settings of the Dimension tool.",
+                "inputScheme": null,
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "settings": {
+            "type": "object",
+            "properties": {
+                "linePen": {
+                    "description": "Pen of the dimension line.",
+                    "type": "integer"
+                },
+                "textPosition": {
+                    "description": "Text above, in, or below the dimension line.",
+                    "type": "string"
+                },
+                "textDirection": {
+                    "description": "Text orientation.",
+                    "type": "string"
+                },
+                "appearance": {
+                    "description": "Linear, cumulative or elevation dimension.",
+                    "type": "string"
+                },
+                "detailedHoleDimension": {
+                    "description": "Detailed opening dimension.",
+                    "type": "boolean"
+                },
+                "nominalHoleDimension": {
+                    "description": "Nominal height for door/window dimension.",
+                    "type": "integer"
+                },
+                "compositeWallDimensionBits": {
+                    "description": "Composite wall dimension bits (total 1, core 2, reference line 4, manual 16).",
+                    "type": "integer"
+                },
+                "defaultStatic": {
+                    "description": "Static dimension (default).",
+                    "type": "boolean"
+                },
+                "defaultWitnessForm": {
+                    "description": "Default witness line: None, Small (short tick), Large (witness line of fixed length = defaultWitnessValue), Fix (dynamic length with gap = defaultWitnessValue).",
+                    "type": "string"
+                },
+                "defaultWitnessValue": {
+                    "description": "Default witness length (Large) or gap (Fix) [mm].",
+                    "type": "number"
+                },
+                "defaultNote": {
+                    "description": "Default text settings.",
+                    "type": "object",
+                    "properties": {
+                        "pen": {
+                            "description": "Text pen.",
+                            "type": "integer"
+                        },
+                        "font": {
+                            "description": "Font index.",
+                            "type": "integer"
+                        },
+                        "layerIndex": {
+                            "description": "Layer of the text.",
+                            "type": "integer"
+                        },
+                        "size": {
+                            "description": "Text size [mm].",
+                            "type": "number"
+                        },
+                        "angle": {
+                            "description": "Text angle.",
+                            "type": "number"
+                        },
+                        "position": {
+                            "description": "Text position.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        },
+                        "content": {
+                            "description": "Text content (when contentType is Custom).",
+                            "type": "string"
+                        },
+                        "contentType": {
+                            "description": "Measured value or custom text.",
+                            "type": "string"
+                        },
+                        "fixedPosition": {
+                            "description": "The text has a fixed position.",
+                            "type": "boolean"
+                        },
+                        "faceBits": {
+                            "description": "Text style bits (bold 1, italic 2, underline 4).",
+                            "type": "integer"
+                        },
+                        "opaque": {
+                            "description": "Opaque background.",
+                            "type": "boolean"
+                        },
+                        "frame": {
+                            "description": "Frame around the text.",
+                            "type": "boolean"
+                        },
+                        "backgroundPen": {
+                            "description": "Background pen.",
+                            "type": "integer"
+                        },
+                        "framePen": {
+                            "description": "Frame pen.",
+                            "type": "integer"
+                        },
+                        "useLeaderLine": {
+                            "description": "Use a leader line.",
+                            "type": "boolean"
+                        },
+                        "anchorAtTextEnd": {
+                            "description": "Leader line anchored at the text end.",
+                            "type": "boolean"
+                        },
+                        "leaderBegin": {
+                            "description": "Leader line begin.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        },
+                        "leaderMiddle": {
+                            "description": "Leader line middle.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        },
+                        "leaderEnd": {
+                            "description": "Leader line end.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "marker": {
+                    "description": "Dimension marker.",
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "description": "Dimension marker type.",
+                            "type": "string"
+                        },
+                        "pen": {
+                            "description": "Marker pen.",
+                            "type": "integer"
+                        },
+                        "size": {
+                            "description": "Marker size [mm].",
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "elevationMarkerForm": {
+                    "description": "Elevation dimension marker type.",
+                    "type": "integer"
+                },
+                "elevationArrowAngle": {
+                    "description": "Elevation dimension arrow angle.",
+                    "type": "integer"
+                },
+                "elevationArrowFill": {
+                    "description": "Elevation dimension arrow filled.",
+                    "type": "boolean"
+                },
+                "elevationArrowUp": {
+                    "description": "Elevation dimension arrow up.",
+                    "type": "boolean"
+                },
+                "elevationNeedPlus": {
+                    "description": "Elevation dimension shows the + sign.",
+                    "type": "boolean"
+                },
+                "elevationOrigin": {
+                    "description": "Origin of elevation dimensions.",
+                    "type": "string"
+                },
+                "circleLevelDimensionFill": {
+                    "description": "Fill of circle level dimension markers.",
+                    "type": "string"
+                },
+                "horizontalText": {
+                    "description": "Horizontal text.",
+                    "type": "boolean"
+                },
+                "onlyDimensionText": {
+                    "description": "Show only the dimension text.",
+                    "type": "boolean"
+                },
+                "layout": {
+                    "description": "Text layout of crowded dimensions.",
+                    "type": "string"
+                },
+                "pushNeighborEnabled": {
+                    "description": "Push neighbouring texts.",
+                    "type": "boolean"
+                },
+                "placeUnderEnabled": {
+                    "description": "Place texts under.",
+                    "type": "boolean"
+                },
+                "advanced": {
+                    "description": "Advanced layout.",
+                    "type": "boolean"
+                },
+                "clipOtherSide": {
+                    "description": "Clip the other side.",
+                    "type": "boolean"
+                },
+                "textFillOrder": {
+                    "description": "Text fill and contour under or above the dimension line.",
+                    "type": "string"
+                },
+                "usedIn3D": {
+                    "description": "Dimension of 3D points. (read only)",
+                    "type": "boolean"
+                },
+                "dimElemCount": {
+                    "description": "Number of witness points. (read only)",
+                    "type": "integer"
+                },
+                "referencePoint": {
+                    "description": "Reference point of the dimension line. (read only)",
+                    "type": "object",
+                    "properties": {
+                        "x": {
+                            "type": "number"
+                        },
+                        "y": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "x",
+                        "y"
+                    ]
+                },
+                "layerIndex": {
+                    "description": "Layer attribute index.",
+                    "type": "integer"
+                },
+                "floorIndex": {
+                    "description": "Home story index. (read only)",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "settings"
+    ]
+}
+            },{
+                "name": "SetDimensionDefaults",
+                "version": "1.7.5",
+                "description": "Sets the default settings of the Dimension tool (e.g. fixed length witness lines for new dimensions).",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "settings": {
+            "type": "object",
+            "properties": {
+                "linePen": {
+                    "description": "Pen of the dimension line.",
+                    "type": "integer"
+                },
+                "textPosition": {
+                    "description": "Text above, in, or below the dimension line.",
+                    "type": "string",
+                    "enum": [
+                        "Above",
+                        "In",
+                        "Below"
+                    ]
+                },
+                "textDirection": {
+                    "description": "Text orientation.",
+                    "type": "string",
+                    "enum": [
+                        "Parallel",
+                        "Horizontal",
+                        "Vertical",
+                        "General",
+                        "Radial",
+                        "ArcDim",
+                        "Perpendicular"
+                    ]
+                },
+                "appearance": {
+                    "description": "Linear, cumulative or elevation dimension.",
+                    "type": "string",
+                    "enum": [
+                        "Normal",
+                        "Cumulative",
+                        "CumulativeSingleValue",
+                        "Elevation"
+                    ]
+                },
+                "detailedHoleDimension": {
+                    "description": "Detailed opening dimension.",
+                    "type": "boolean"
+                },
+                "nominalHoleDimension": {
+                    "description": "Nominal height for door/window dimension.",
+                    "type": "integer"
+                },
+                "compositeWallDimensionBits": {
+                    "description": "Composite wall dimension bits (total 1, core 2, reference line 4, manual 16).",
+                    "type": "integer"
+                },
+                "defaultStatic": {
+                    "description": "Static dimension (default).",
+                    "type": "boolean"
+                },
+                "defaultWitnessForm": {
+                    "description": "Default witness line: None, Small (short tick), Large (witness line of fixed length = defaultWitnessValue), Fix (dynamic length with gap = defaultWitnessValue).",
+                    "type": "string",
+                    "enum": [
+                        "None",
+                        "Small",
+                        "Large",
+                        "Fix"
+                    ]
+                },
+                "defaultWitnessValue": {
+                    "description": "Default witness length (Large) or gap (Fix) [mm].",
+                    "type": "number"
+                },
+                "defaultNote": {
+                    "description": "Default text settings.",
+                    "type": "object",
+                    "properties": {
+                        "pen": {
+                            "description": "Text pen.",
+                            "type": "integer"
+                        },
+                        "font": {
+                            "description": "Font index.",
+                            "type": "integer"
+                        },
+                        "layerIndex": {
+                            "description": "Layer of the text.",
+                            "type": "integer"
+                        },
+                        "size": {
+                            "description": "Text size [mm].",
+                            "type": "number"
+                        },
+                        "angle": {
+                            "description": "Text angle.",
+                            "type": "number"
+                        },
+                        "position": {
+                            "description": "Text position.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        },
+                        "content": {
+                            "description": "Text content (when contentType is Custom).",
+                            "type": "string"
+                        },
+                        "contentType": {
+                            "description": "Measured value or custom text.",
+                            "type": "string",
+                            "enum": [
+                                "Measured",
+                                "Custom"
+                            ]
+                        },
+                        "fixedPosition": {
+                            "description": "The text has a fixed position.",
+                            "type": "boolean"
+                        },
+                        "faceBits": {
+                            "description": "Text style bits (bold 1, italic 2, underline 4).",
+                            "type": "integer"
+                        },
+                        "opaque": {
+                            "description": "Opaque background.",
+                            "type": "boolean"
+                        },
+                        "frame": {
+                            "description": "Frame around the text.",
+                            "type": "boolean"
+                        },
+                        "backgroundPen": {
+                            "description": "Background pen.",
+                            "type": "integer"
+                        },
+                        "framePen": {
+                            "description": "Frame pen.",
+                            "type": "integer"
+                        },
+                        "useLeaderLine": {
+                            "description": "Use a leader line.",
+                            "type": "boolean"
+                        },
+                        "anchorAtTextEnd": {
+                            "description": "Leader line anchored at the text end.",
+                            "type": "boolean"
+                        },
+                        "leaderBegin": {
+                            "description": "Leader line begin.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        },
+                        "leaderMiddle": {
+                            "description": "Leader line middle.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        },
+                        "leaderEnd": {
+                            "description": "Leader line end.",
+                            "type": "object",
+                            "properties": {
+                                "x": {
+                                    "type": "number"
+                                },
+                                "y": {
+                                    "type": "number"
+                                }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                                "x",
+                                "y"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "marker": {
+                    "description": "Dimension marker.",
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "description": "Dimension marker type.",
+                            "type": "string",
+                            "enum": [
+                                "CrossLine",
+                                "EmptyCirc",
+                                "SlashLine",
+                                "OpenArrow30",
+                                "ClosArrow30",
+                                "FullArrow30",
+                                "SlashLine45",
+                                "CrossCirc",
+                                "OpenArrow90",
+                                "ClosArrow90",
+                                "FullArrow90",
+                                "FullCirc",
+                                "PepitaCirc",
+                                "BandArrow",
+                                "OpenArrow60",
+                                "ClosArrow60",
+                                "FullArrow60",
+                                "SlashLine75"
+                            ]
+                        },
+                        "pen": {
+                            "description": "Marker pen.",
+                            "type": "integer"
+                        },
+                        "size": {
+                            "description": "Marker size [mm].",
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "elevationMarkerForm": {
+                    "description": "Elevation dimension marker type.",
+                    "type": "integer"
+                },
+                "elevationArrowAngle": {
+                    "description": "Elevation dimension arrow angle.",
+                    "type": "integer"
+                },
+                "elevationArrowFill": {
+                    "description": "Elevation dimension arrow filled.",
+                    "type": "boolean"
+                },
+                "elevationArrowUp": {
+                    "description": "Elevation dimension arrow up.",
+                    "type": "boolean"
+                },
+                "elevationNeedPlus": {
+                    "description": "Elevation dimension shows the + sign.",
+                    "type": "boolean"
+                },
+                "elevationOrigin": {
+                    "description": "Origin of elevation dimensions.",
+                    "type": "string",
+                    "enum": [
+                        "ProjectZero",
+                        "RefLevel1",
+                        "RefLevel2",
+                        "StoredOrigin",
+                        "Altitude"
+                    ]
+                },
+                "circleLevelDimensionFill": {
+                    "description": "Fill of circle level dimension markers.",
+                    "type": "string",
+                    "enum": [
+                        "EmptyFill",
+                        "NorthwestBlack",
+                        "NortheastBlack"
+                    ]
+                },
+                "horizontalText": {
+                    "description": "Horizontal text.",
+                    "type": "boolean"
+                },
+                "onlyDimensionText": {
+                    "description": "Show only the dimension text.",
+                    "type": "boolean"
+                },
+                "layout": {
+                    "description": "Text layout of crowded dimensions.",
+                    "type": "string",
+                    "enum": [
+                        "Legacy",
+                        "Flexible",
+                        "Centered",
+                        "LayoutOff"
+                    ]
+                },
+                "pushNeighborEnabled": {
+                    "description": "Push neighbouring texts.",
+                    "type": "boolean"
+                },
+                "placeUnderEnabled": {
+                    "description": "Place texts under.",
+                    "type": "boolean"
+                },
+                "advanced": {
+                    "description": "Advanced layout.",
+                    "type": "boolean"
+                },
+                "clipOtherSide": {
+                    "description": "Clip the other side.",
+                    "type": "boolean"
+                },
+                "textFillOrder": {
+                    "description": "Text fill and contour under or above the dimension line.",
+                    "type": "string",
+                    "enum": [
+                        "FillAndContourUnderDimLine",
+                        "FillAndContourAboveDimLine"
+                    ]
+                },
+                "layerIndex": {
+                    "description": "Layer attribute index.",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "settings"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "settings after the change, notApplied when a field did not read back as written."
+}
+            },{
+                "name": "GetViewOptions",
+                "version": "1.7.5",
+                "description": "Gets the model view options and the on-screen view options of the current window, every field, with the applied model view options combination and the GDL (library part) model view options with their parameters. The API has no cut fill / uncut fill fields in model view options; see GetCutPlaneDetails for the uncut surface fills of sections and elevations.",
+                "inputScheme": null,
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "modelViewOptionsIndex": {
+            "type": "integer"
+        },
+        "modelViewOptionsName": {
+            "type": "string"
+        },
+        "modelViewOptions": {
+            "type": "object",
+            "properties": {
+                "doorMode": {
+                    "description": "Doors on the floor plan.",
+                    "type": "string"
+                },
+                "windowMode": {
+                    "description": "Windows on the floor plan.",
+                    "type": "string"
+                },
+                "skylightMode": {
+                    "description": "Skylights on the floor plan.",
+                    "type": "string"
+                },
+                "sectionMarker": {
+                    "description": "Section markers on the floor plan: Normal, KeyPlan (one midpoint marker) or AsInSettings.",
+                    "type": "string"
+                },
+                "beamMethod": {
+                    "description": "Beam display.",
+                    "type": "string"
+                },
+                "roofShellMode": {
+                    "description": "Roof and shell display.",
+                    "type": "string"
+                },
+                "columnSymbol": {
+                    "description": "Column symbols.",
+                    "type": "string"
+                },
+                "slabMethod": {
+                    "description": "Common edges of adjoining slabs.",
+                    "type": "string"
+                },
+                "columnHiddenLineUnderSlabs": {
+                    "description": "Hidden line of columns under slabs.",
+                    "type": "boolean"
+                },
+                "beamHiddenLineUnderSlabs": {
+                    "description": "Hidden line of beams under slabs.",
+                    "type": "boolean"
+                },
+                "hideZoneStamp": {
+                    "description": "Hide zone stamps.",
+                    "type": "boolean"
+                },
+                "curtainWall": {
+                    "description": "Curtain wall options.",
+                    "type": "object",
+                    "properties": {
+                        "frameDetailLevel": {
+                            "description": "Curtain wall frames.",
+                            "type": "string"
+                        },
+                        "panelDetailLevel": {
+                            "description": "Curtain wall panels.",
+                            "type": "string"
+                        },
+                        "junctionDetailLevel": {
+                            "description": "Curtain wall junctions.",
+                            "type": "string"
+                        },
+                        "accessoryDetailLevel": {
+                            "description": "Curtain wall accessories.",
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "stair": {
+                    "description": "Stair options.",
+                    "type": "object",
+                    "properties": {
+                        "detailLevel3D": {
+                            "description": "3D detail level of stairs.",
+                            "type": "string"
+                        },
+                        "floorPlanVisualization": {
+                            "description": "Floor plan or reflected ceiling plan display.",
+                            "type": "string"
+                        },
+                        "showHeadroom": {
+                            "description": "Show the stair headroom.",
+                            "type": "boolean"
+                        },
+                        "floorPlanWalkingLine": {
+                            "description": "Floor plan: walking line.",
+                            "type": "boolean"
+                        },
+                        "floorPlanNumbering": {
+                            "description": "Floor plan: numbering.",
+                            "type": "boolean"
+                        },
+                        "floorPlanUpDownText": {
+                            "description": "Floor plan: UP-DOWN text.",
+                            "type": "boolean"
+                        },
+                        "floorPlanDescription": {
+                            "description": "Floor plan: description.",
+                            "type": "boolean"
+                        },
+                        "floorPlanTreadAccessories": {
+                            "description": "Floor plan: tread accessories.",
+                            "type": "boolean"
+                        },
+                        "floorPlanBeamSupport": {
+                            "description": "Floor plan: beam support.",
+                            "type": "boolean"
+                        },
+                        "floorPlanStringers": {
+                            "description": "Floor plan: stringers.",
+                            "type": "boolean"
+                        },
+                        "floorPlanCantilevered": {
+                            "description": "Floor plan: cantilevered structure.",
+                            "type": "boolean"
+                        },
+                        "reflectedWalkingLine": {
+                            "description": "Reflected ceiling plan: walking line.",
+                            "type": "boolean"
+                        },
+                        "reflectedDescription": {
+                            "description": "Reflected ceiling plan: description.",
+                            "type": "boolean"
+                        },
+                        "reflectedBeamSupport": {
+                            "description": "Reflected ceiling plan: beam support.",
+                            "type": "boolean"
+                        },
+                        "reflectedStringers": {
+                            "description": "Reflected ceiling plan: stringers.",
+                            "type": "boolean"
+                        },
+                        "reflectedCantilevered": {
+                            "description": "Reflected ceiling plan: cantilevered structure.",
+                            "type": "boolean"
+                        },
+                        "schemeSurfaceIndex": {
+                            "description": "Surface of the schematic 3D display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLineTypeIndex": {
+                            "description": "Cut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLinePen": {
+                            "description": "Cut line pen of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLineTypeIndex": {
+                            "description": "Uncut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLinePen": {
+                            "description": "Uncut line pen of the schematic display.",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "railing": {
+                    "description": "Railing options.",
+                    "type": "object",
+                    "properties": {
+                        "detailLevel3D": {
+                            "description": "3D detail level of railings.",
+                            "type": "string"
+                        },
+                        "floorPlanPosts": {
+                            "description": "Floor plan: posts.",
+                            "type": "boolean"
+                        },
+                        "floorPlanTopRail": {
+                            "description": "Floor plan: top rail.",
+                            "type": "boolean"
+                        },
+                        "floorPlanHandrails": {
+                            "description": "Floor plan: handrails.",
+                            "type": "boolean"
+                        },
+                        "floorPlanRails": {
+                            "description": "Floor plan: rails.",
+                            "type": "boolean"
+                        },
+                        "floorPlanInnerPosts": {
+                            "description": "Floor plan: inner posts.",
+                            "type": "boolean"
+                        },
+                        "floorPlanBalusters": {
+                            "description": "Floor plan: balusters.",
+                            "type": "boolean"
+                        },
+                        "floorPlanPanels": {
+                            "description": "Floor plan: panels.",
+                            "type": "boolean"
+                        },
+                        "schemeSurfaceIndex": {
+                            "description": "Surface of the schematic 3D display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLineTypeIndex": {
+                            "description": "Cut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLinePen": {
+                            "description": "Cut line pen of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLineTypeIndex": {
+                            "description": "Uncut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLinePen": {
+                            "description": "Uncut line pen of the schematic display.",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "onScreenViewOptions": {
+            "type": "object",
+            "properties": {
+                "wallIntersections": {
+                    "description": "Wall and beam intersections.",
+                    "type": "string"
+                },
+                "showRoofPivotLines": {
+                    "description": "Roof pivot lines.",
+                    "type": "boolean"
+                },
+                "showFillHandles": {
+                    "description": "Fill handles.",
+                    "type": "boolean"
+                },
+                "lineWeight": {
+                    "description": "True line weight or hairline.",
+                    "type": "string"
+                },
+                "textHandles": {
+                    "description": "Text block handles.",
+                    "type": "string"
+                },
+                "figureHandles": {
+                    "description": "Figure handles.",
+                    "type": "string"
+                },
+                "showExtrudedBodies": {
+                    "description": "Cut bodies of shells and roofs in 3D.",
+                    "type": "boolean"
+                },
+                "cameraPath": {
+                    "description": "Camera path display.",
+                    "type": "string"
+                },
+                "wallMethod": {
+                    "description": "Wall display.",
+                    "type": "string"
+                },
+                "showMarkerRange": {
+                    "description": "Marker ranges.",
+                    "type": "boolean"
+                },
+                "fillDrawing": {
+                    "description": "Vector or bitmap fills.",
+                    "type": "string"
+                },
+                "splineHandles": {
+                    "description": "Spline handles.",
+                    "type": "boolean"
+                },
+                "showDrawingFrames": {
+                    "description": "Drawing frames.",
+                    "type": "boolean"
+                },
+                "showMasterItems": {
+                    "description": "Master layout items on layouts.",
+                    "type": "boolean"
+                },
+                "boldCutLines": {
+                    "description": "Bold cut lines.",
+                    "type": "boolean"
+                },
+                "showSourceMarkerBounds": {
+                    "description": "Bounds of source markers.",
+                    "type": "boolean"
+                },
+                "showDimensionAllLines": {
+                    "description": "Dimension reference lines.",
+                    "type": "boolean"
+                },
+                "showOpeningCuttingBodies": {
+                    "description": "Cutting bodies of openings.",
+                    "type": "boolean"
+                },
+                "showOpeningReferences": {
+                    "description": "Reference lines of openings.",
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "gdlOptions": {
+            "type": "array",
+            "items": {
+                "type": "object"
+            }
+        }
+    },
+    "additionalProperties": false
+}
+            },{
+                "name": "SetViewOptions",
+                "version": "1.7.5",
+                "description": "Changes the model view options and on-screen view options of the current window, optionally switching to another model view options combination first, and the parameters of GDL model view options. Reports fields that did not apply in notApplied.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "modelViewOptionsIndex": {
+            "type": "integer",
+            "description": "Switch the current window to this model view options combination (GetModelViewOptionsDetails index) before applying the other fields."
+        },
+        "modelViewOptionsName": {
+            "type": "string",
+            "description": "The same by name."
+        },
+        "modelViewOptions": {
+            "type": "object",
+            "properties": {
+                "doorMode": {
+                    "description": "Doors on the floor plan.",
+                    "type": "string",
+                    "enum": [
+                        "ShowWithDim",
+                        "ShowOnPlan",
+                        "HideOnPlan",
+                        "ReflectedCeiling",
+                        "HideHole"
+                    ]
+                },
+                "windowMode": {
+                    "description": "Windows on the floor plan.",
+                    "type": "string",
+                    "enum": [
+                        "ShowWithDim",
+                        "ShowOnPlan",
+                        "HideOnPlan",
+                        "ReflectedCeiling",
+                        "HideHole"
+                    ]
+                },
+                "skylightMode": {
+                    "description": "Skylights on the floor plan.",
+                    "type": "string",
+                    "enum": [
+                        "ShowWithDim",
+                        "ShowOnPlan",
+                        "HideOnPlan",
+                        "ReflectedCeiling",
+                        "HideHole"
+                    ]
+                },
+                "sectionMarker": {
+                    "description": "Section markers on the floor plan: Normal, KeyPlan (one midpoint marker) or AsInSettings.",
+                    "type": "string",
+                    "enum": [
+                        "Normal",
+                        "KeyPlan",
+                        "AsInSettings"
+                    ]
+                },
+                "beamMethod": {
+                    "description": "Beam display.",
+                    "type": "string",
+                    "enum": [
+                        "Full",
+                        "RefLine",
+                        "Contour"
+                    ]
+                },
+                "roofShellMode": {
+                    "description": "Roof and shell display.",
+                    "type": "string",
+                    "enum": [
+                        "AllDetails",
+                        "TopSurface",
+                        "ContourDrawing"
+                    ]
+                },
+                "columnSymbol": {
+                    "description": "Column symbols.",
+                    "type": "string",
+                    "enum": [
+                        "Hide",
+                        "Show"
+                    ]
+                },
+                "slabMethod": {
+                    "description": "Common edges of adjoining slabs.",
+                    "type": "string",
+                    "enum": [
+                        "ShowCommonEdges",
+                        "EliminateCommonEdges",
+                        "HiddenCommonEdges"
+                    ]
+                },
+                "columnHiddenLineUnderSlabs": {
+                    "description": "Hidden line of columns under slabs.",
+                    "type": "boolean"
+                },
+                "beamHiddenLineUnderSlabs": {
+                    "description": "Hidden line of beams under slabs.",
+                    "type": "boolean"
+                },
+                "hideZoneStamp": {
+                    "description": "Hide zone stamps.",
+                    "type": "boolean"
+                },
+                "curtainWall": {
+                    "description": "Curtain wall options.",
+                    "type": "object",
+                    "properties": {
+                        "frameDetailLevel": {
+                            "description": "Curtain wall frames.",
+                            "type": "string",
+                            "enum": [
+                                "None",
+                                "Linear",
+                                "Schematic",
+                                "Simplified",
+                                "Full"
+                            ]
+                        },
+                        "panelDetailLevel": {
+                            "description": "Curtain wall panels.",
+                            "type": "string",
+                            "enum": [
+                                "None",
+                                "Linear",
+                                "Schematic",
+                                "Simplified",
+                                "Full"
+                            ]
+                        },
+                        "junctionDetailLevel": {
+                            "description": "Curtain wall junctions.",
+                            "type": "string",
+                            "enum": [
+                                "None",
+                                "Linear",
+                                "Schematic",
+                                "Simplified",
+                                "Full"
+                            ]
+                        },
+                        "accessoryDetailLevel": {
+                            "description": "Curtain wall accessories.",
+                            "type": "string",
+                            "enum": [
+                                "None",
+                                "Linear",
+                                "Schematic",
+                                "Simplified",
+                                "Full"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "stair": {
+                    "description": "Stair options.",
+                    "type": "object",
+                    "properties": {
+                        "detailLevel3D": {
+                            "description": "3D detail level of stairs.",
+                            "type": "string",
+                            "enum": [
+                                "Full",
+                                "Schematic"
+                            ]
+                        },
+                        "floorPlanVisualization": {
+                            "description": "Floor plan or reflected ceiling plan display.",
+                            "type": "string",
+                            "enum": [
+                                "FloorPlan",
+                                "Reflected"
+                            ]
+                        },
+                        "showHeadroom": {
+                            "description": "Show the stair headroom.",
+                            "type": "boolean"
+                        },
+                        "floorPlanWalkingLine": {
+                            "description": "Floor plan: walking line.",
+                            "type": "boolean"
+                        },
+                        "floorPlanNumbering": {
+                            "description": "Floor plan: numbering.",
+                            "type": "boolean"
+                        },
+                        "floorPlanUpDownText": {
+                            "description": "Floor plan: UP-DOWN text.",
+                            "type": "boolean"
+                        },
+                        "floorPlanDescription": {
+                            "description": "Floor plan: description.",
+                            "type": "boolean"
+                        },
+                        "floorPlanTreadAccessories": {
+                            "description": "Floor plan: tread accessories.",
+                            "type": "boolean"
+                        },
+                        "floorPlanBeamSupport": {
+                            "description": "Floor plan: beam support.",
+                            "type": "boolean"
+                        },
+                        "floorPlanStringers": {
+                            "description": "Floor plan: stringers.",
+                            "type": "boolean"
+                        },
+                        "floorPlanCantilevered": {
+                            "description": "Floor plan: cantilevered structure.",
+                            "type": "boolean"
+                        },
+                        "reflectedWalkingLine": {
+                            "description": "Reflected ceiling plan: walking line.",
+                            "type": "boolean"
+                        },
+                        "reflectedDescription": {
+                            "description": "Reflected ceiling plan: description.",
+                            "type": "boolean"
+                        },
+                        "reflectedBeamSupport": {
+                            "description": "Reflected ceiling plan: beam support.",
+                            "type": "boolean"
+                        },
+                        "reflectedStringers": {
+                            "description": "Reflected ceiling plan: stringers.",
+                            "type": "boolean"
+                        },
+                        "reflectedCantilevered": {
+                            "description": "Reflected ceiling plan: cantilevered structure.",
+                            "type": "boolean"
+                        },
+                        "schemeSurfaceIndex": {
+                            "description": "Surface of the schematic 3D display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLineTypeIndex": {
+                            "description": "Cut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLinePen": {
+                            "description": "Cut line pen of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLineTypeIndex": {
+                            "description": "Uncut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLinePen": {
+                            "description": "Uncut line pen of the schematic display.",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "railing": {
+                    "description": "Railing options.",
+                    "type": "object",
+                    "properties": {
+                        "detailLevel3D": {
+                            "description": "3D detail level of railings.",
+                            "type": "string",
+                            "enum": [
+                                "Full",
+                                "Simplified",
+                                "Schematic"
+                            ]
+                        },
+                        "floorPlanPosts": {
+                            "description": "Floor plan: posts.",
+                            "type": "boolean"
+                        },
+                        "floorPlanTopRail": {
+                            "description": "Floor plan: top rail.",
+                            "type": "boolean"
+                        },
+                        "floorPlanHandrails": {
+                            "description": "Floor plan: handrails.",
+                            "type": "boolean"
+                        },
+                        "floorPlanRails": {
+                            "description": "Floor plan: rails.",
+                            "type": "boolean"
+                        },
+                        "floorPlanInnerPosts": {
+                            "description": "Floor plan: inner posts.",
+                            "type": "boolean"
+                        },
+                        "floorPlanBalusters": {
+                            "description": "Floor plan: balusters.",
+                            "type": "boolean"
+                        },
+                        "floorPlanPanels": {
+                            "description": "Floor plan: panels.",
+                            "type": "boolean"
+                        },
+                        "schemeSurfaceIndex": {
+                            "description": "Surface of the schematic 3D display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLineTypeIndex": {
+                            "description": "Cut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeCutLinePen": {
+                            "description": "Cut line pen of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLineTypeIndex": {
+                            "description": "Uncut line type of the schematic display.",
+                            "type": "integer"
+                        },
+                        "schemeUncutLinePen": {
+                            "description": "Uncut line pen of the schematic display.",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "onScreenViewOptions": {
+            "type": "object",
+            "properties": {
+                "wallIntersections": {
+                    "description": "Wall and beam intersections.",
+                    "type": "string",
+                    "enum": [
+                        "Clean",
+                        "Construction"
+                    ]
+                },
+                "showRoofPivotLines": {
+                    "description": "Roof pivot lines.",
+                    "type": "boolean"
+                },
+                "showFillHandles": {
+                    "description": "Fill handles.",
+                    "type": "boolean"
+                },
+                "lineWeight": {
+                    "description": "True line weight or hairline.",
+                    "type": "string",
+                    "enum": [
+                        "TrueWeight",
+                        "Hairline"
+                    ]
+                },
+                "textHandles": {
+                    "description": "Text block handles.",
+                    "type": "string",
+                    "enum": [
+                        "Normal",
+                        "Handles"
+                    ]
+                },
+                "figureHandles": {
+                    "description": "Figure handles.",
+                    "type": "string",
+                    "enum": [
+                        "WithHandles",
+                        "WithoutHandles"
+                    ]
+                },
+                "showExtrudedBodies": {
+                    "description": "Cut bodies of shells and roofs in 3D.",
+                    "type": "boolean"
+                },
+                "cameraPath": {
+                    "description": "Camera path display.",
+                    "type": "string",
+                    "enum": [
+                        "None",
+                        "CamerasOnly",
+                        "CamerasAndPath",
+                        "Everything"
+                    ]
+                },
+                "wallMethod": {
+                    "description": "Wall display.",
+                    "type": "string",
+                    "enum": [
+                        "Contour",
+                        "RefLine"
+                    ]
+                },
+                "showMarkerRange": {
+                    "description": "Marker ranges.",
+                    "type": "boolean"
+                },
+                "fillDrawing": {
+                    "description": "Vector or bitmap fills.",
+                    "type": "string",
+                    "enum": [
+                        "Bitmap",
+                        "Vector"
+                    ]
+                },
+                "splineHandles": {
+                    "description": "Spline handles.",
+                    "type": "boolean"
+                },
+                "showDrawingFrames": {
+                    "description": "Drawing frames.",
+                    "type": "boolean"
+                },
+                "showMasterItems": {
+                    "description": "Master layout items on layouts.",
+                    "type": "boolean"
+                },
+                "boldCutLines": {
+                    "description": "Bold cut lines.",
+                    "type": "boolean"
+                },
+                "showSourceMarkerBounds": {
+                    "description": "Bounds of source markers.",
+                    "type": "boolean"
+                },
+                "showDimensionAllLines": {
+                    "description": "Dimension reference lines.",
+                    "type": "boolean"
+                },
+                "showOpeningCuttingBodies": {
+                    "description": "Cutting bodies of openings.",
+                    "type": "boolean"
+                },
+                "showOpeningReferences": {
+                    "description": "Reference lines of openings.",
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        },
+        "gdlOptions": {
+            "type": "array",
+            "description": "GDL (library part) model view options to change, by name or guid, with parameters as SetMarkerParametersOfElements.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "guid": {
+                        "type": "string"
+                    },
+                    "parameters": {
+                        "type": "array",
+                        "items": {
+                            "type": "object"
+                        }
+                    }
+                },
+                "additionalProperties": false
+            }
+        }
+    },
+    "additionalProperties": false
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "The view options after the change (as GetViewOptions) and notApplied."
+}
+            },{
+                "name": "GetModelViewOptionsDetails",
+                "version": "1.7.5",
+                "description": "Gets every model view options combination of the project with all of its fields and GDL options (GetModelViewOptions returns the names only).",
+                "inputScheme": null,
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "modelViewOptions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "index": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "guid": {
+                        "type": "string"
+                    },
+                    "modelViewOptions": {
+                        "type": "object",
+                        "properties": {
+                            "doorMode": {
+                                "description": "Doors on the floor plan.",
+                                "type": "string"
+                            },
+                            "windowMode": {
+                                "description": "Windows on the floor plan.",
+                                "type": "string"
+                            },
+                            "skylightMode": {
+                                "description": "Skylights on the floor plan.",
+                                "type": "string"
+                            },
+                            "sectionMarker": {
+                                "description": "Section markers on the floor plan: Normal, KeyPlan (one midpoint marker) or AsInSettings.",
+                                "type": "string"
+                            },
+                            "beamMethod": {
+                                "description": "Beam display.",
+                                "type": "string"
+                            },
+                            "roofShellMode": {
+                                "description": "Roof and shell display.",
+                                "type": "string"
+                            },
+                            "columnSymbol": {
+                                "description": "Column symbols.",
+                                "type": "string"
+                            },
+                            "slabMethod": {
+                                "description": "Common edges of adjoining slabs.",
+                                "type": "string"
+                            },
+                            "columnHiddenLineUnderSlabs": {
+                                "description": "Hidden line of columns under slabs.",
+                                "type": "boolean"
+                            },
+                            "beamHiddenLineUnderSlabs": {
+                                "description": "Hidden line of beams under slabs.",
+                                "type": "boolean"
+                            },
+                            "hideZoneStamp": {
+                                "description": "Hide zone stamps.",
+                                "type": "boolean"
+                            },
+                            "curtainWall": {
+                                "description": "Curtain wall options.",
+                                "type": "object",
+                                "properties": {
+                                    "frameDetailLevel": {
+                                        "description": "Curtain wall frames.",
+                                        "type": "string"
+                                    },
+                                    "panelDetailLevel": {
+                                        "description": "Curtain wall panels.",
+                                        "type": "string"
+                                    },
+                                    "junctionDetailLevel": {
+                                        "description": "Curtain wall junctions.",
+                                        "type": "string"
+                                    },
+                                    "accessoryDetailLevel": {
+                                        "description": "Curtain wall accessories.",
+                                        "type": "string"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "stair": {
+                                "description": "Stair options.",
+                                "type": "object",
+                                "properties": {
+                                    "detailLevel3D": {
+                                        "description": "3D detail level of stairs.",
+                                        "type": "string"
+                                    },
+                                    "floorPlanVisualization": {
+                                        "description": "Floor plan or reflected ceiling plan display.",
+                                        "type": "string"
+                                    },
+                                    "showHeadroom": {
+                                        "description": "Show the stair headroom.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanWalkingLine": {
+                                        "description": "Floor plan: walking line.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanNumbering": {
+                                        "description": "Floor plan: numbering.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanUpDownText": {
+                                        "description": "Floor plan: UP-DOWN text.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanDescription": {
+                                        "description": "Floor plan: description.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanTreadAccessories": {
+                                        "description": "Floor plan: tread accessories.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanBeamSupport": {
+                                        "description": "Floor plan: beam support.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanStringers": {
+                                        "description": "Floor plan: stringers.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanCantilevered": {
+                                        "description": "Floor plan: cantilevered structure.",
+                                        "type": "boolean"
+                                    },
+                                    "reflectedWalkingLine": {
+                                        "description": "Reflected ceiling plan: walking line.",
+                                        "type": "boolean"
+                                    },
+                                    "reflectedDescription": {
+                                        "description": "Reflected ceiling plan: description.",
+                                        "type": "boolean"
+                                    },
+                                    "reflectedBeamSupport": {
+                                        "description": "Reflected ceiling plan: beam support.",
+                                        "type": "boolean"
+                                    },
+                                    "reflectedStringers": {
+                                        "description": "Reflected ceiling plan: stringers.",
+                                        "type": "boolean"
+                                    },
+                                    "reflectedCantilevered": {
+                                        "description": "Reflected ceiling plan: cantilevered structure.",
+                                        "type": "boolean"
+                                    },
+                                    "schemeSurfaceIndex": {
+                                        "description": "Surface of the schematic 3D display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeCutLineTypeIndex": {
+                                        "description": "Cut line type of the schematic display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeCutLinePen": {
+                                        "description": "Cut line pen of the schematic display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeUncutLineTypeIndex": {
+                                        "description": "Uncut line type of the schematic display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeUncutLinePen": {
+                                        "description": "Uncut line pen of the schematic display.",
+                                        "type": "integer"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "railing": {
+                                "description": "Railing options.",
+                                "type": "object",
+                                "properties": {
+                                    "detailLevel3D": {
+                                        "description": "3D detail level of railings.",
+                                        "type": "string"
+                                    },
+                                    "floorPlanPosts": {
+                                        "description": "Floor plan: posts.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanTopRail": {
+                                        "description": "Floor plan: top rail.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanHandrails": {
+                                        "description": "Floor plan: handrails.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanRails": {
+                                        "description": "Floor plan: rails.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanInnerPosts": {
+                                        "description": "Floor plan: inner posts.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanBalusters": {
+                                        "description": "Floor plan: balusters.",
+                                        "type": "boolean"
+                                    },
+                                    "floorPlanPanels": {
+                                        "description": "Floor plan: panels.",
+                                        "type": "boolean"
+                                    },
+                                    "schemeSurfaceIndex": {
+                                        "description": "Surface of the schematic 3D display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeCutLineTypeIndex": {
+                                        "description": "Cut line type of the schematic display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeCutLinePen": {
+                                        "description": "Cut line pen of the schematic display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeUncutLineTypeIndex": {
+                                        "description": "Uncut line type of the schematic display.",
+                                        "type": "integer"
+                                    },
+                                    "schemeUncutLinePen": {
+                                        "description": "Uncut line pen of the schematic display.",
+                                        "type": "integer"
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "gdlOptions": {
+                        "type": "array"
+                    }
+                }
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "modelViewOptions"
+    ]
+}
+            },{
+                "name": "GetDrawingSettings",
+                "version": "1.7.5",
+                "description": "Gets every setting of the given Drawing elements, searching all layouts and master layouts: name, numbering, scale (denominator, from the view scale and the magnification ratio), magnification, anchor, color mode, pen table, frame, title and update mode.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "elements": {
+            "$ref": "#/Elements"
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "elements"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "drawings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "layoutDatabaseId": {
+                        "type": "object"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "description": "Custom drawing name (when nameType is CustomName).",
+                                "type": "string"
+                            },
+                            "nameType": {
+                                "description": "How the drawing is named.",
+                                "type": "string"
+                            },
+                            "numberingType": {
+                                "description": "How the drawing is numbered.",
+                                "type": "string"
+                            },
+                            "customNumber": {
+                                "description": "Custom drawing number (when numberingType is CustomNum).",
+                                "type": "string"
+                            },
+                            "isInNumbering": {
+                                "description": "Included in the numbering.",
+                                "type": "boolean"
+                            },
+                            "manualUpdate": {
+                                "description": "Manual (true) or automatic update.",
+                                "type": "boolean"
+                            },
+                            "includeInAutoTextsAndIES": {
+                                "description": "Included in autotexts and the interactive element schedule.",
+                                "type": "boolean"
+                            },
+                            "angle": {
+                                "description": "Rotation angle [rad].",
+                                "type": "number"
+                            },
+                            "ratio": {
+                                "description": "Magnification: drawing size / original size. The drawing scale is viewScale x ratio (see scale).",
+                                "type": "number"
+                            },
+                            "rasterizeDPI": {
+                                "description": "Rasterize PDF at this DPI.",
+                                "type": "number"
+                            },
+                            "anchorPoint": {
+                                "description": "Anchor point (when not useOwnOriginAsAnchor).",
+                                "type": "string"
+                            },
+                            "colorMode": {
+                                "description": "Original colors, black and white, or grayscale.",
+                                "type": "string"
+                            },
+                            "penTableUsage": {
+                                "description": "Pen table used.",
+                                "type": "string"
+                            },
+                            "penTableIndex": {
+                                "description": "Pen table when penTableUsage is UsePenTableIndex.",
+                                "type": "integer"
+                            },
+                            "useOwnOriginAsAnchor": {
+                                "description": "The drawing's own origin is the anchor.",
+                                "type": "boolean"
+                            },
+                            "transparentBackground": {
+                                "description": "Transparent background.",
+                                "type": "boolean"
+                            },
+                            "cutWithFrame": {
+                                "description": "Clipped by its frame.",
+                                "type": "boolean"
+                            },
+                            "hasBorder": {
+                                "description": "Frame line shown.",
+                                "type": "boolean"
+                            },
+                            "borderLineTypeIndex": {
+                                "description": "Frame line type.",
+                                "type": "integer"
+                            },
+                            "borderPen": {
+                                "description": "Frame pen.",
+                                "type": "integer"
+                            },
+                            "borderSize": {
+                                "description": "Frame offset.",
+                                "type": "number"
+                            },
+                            "position": {
+                                "description": "Origin of the drawing on the layout.",
+                                "type": "object",
+                                "properties": {
+                                    "x": {
+                                        "type": "number"
+                                    },
+                                    "y": {
+                                        "type": "number"
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "x",
+                                    "y"
+                                ]
+                            },
+                            "title": {
+                                "description": "Drawing title.",
+                                "type": "object",
+                                "properties": {
+                                    "libraryPartIndex": {
+                                        "description": "Library part index of the title object.",
+                                        "type": "integer"
+                                    },
+                                    "previewMode": {
+                                        "description": "Drawing with title or title only.",
+                                        "type": "string"
+                                    },
+                                    "useUniformTextFormat": {
+                                        "description": "Uniform text format.",
+                                        "type": "boolean"
+                                    },
+                                    "font": {
+                                        "description": "Font index.",
+                                        "type": "integer"
+                                    },
+                                    "faceBits": {
+                                        "description": "Text style bits.",
+                                        "type": "integer"
+                                    },
+                                    "textPen": {
+                                        "description": "Text pen.",
+                                        "type": "integer"
+                                    },
+                                    "textSize": {
+                                        "description": "Text size [mm].",
+                                        "type": "number"
+                                    },
+                                    "flipped": {
+                                        "description": "Title flipped.",
+                                        "type": "boolean"
+                                    },
+                                    "useUniformSymbolPens": {
+                                        "description": "Uniform symbol pens.",
+                                        "type": "boolean"
+                                    },
+                                    "pen": {
+                                        "description": "Symbol pen.",
+                                        "type": "integer"
+                                    },
+                                    "titleElementId": {
+                                        "description": "Element guid of the title object (its GDL parameters: GetGDLParametersOfElements). (read only)",
+                                        "type": "string"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "viewScale": {
+                                "description": "Scale of the source view (e.g. 0.01 for 1:100). (read only)",
+                                "type": "number"
+                            },
+                            "parentOriginalScale": {
+                                "description": "Parent scale at creation (image and PDF drawings). (read only)",
+                                "type": "number"
+                            },
+                            "storedInProject": {
+                                "description": "Stored in the project. (read only)",
+                                "type": "boolean"
+                            },
+                            "isScheduleAdjusted": {
+                                "description": "Interactive schedule adjusted. (read only)",
+                                "type": "boolean"
+                            },
+                            "isMultiPageDrawing": {
+                                "description": "Split to more layouts. (read only)",
+                                "type": "boolean"
+                            },
+                            "sortIndex": {
+                                "description": "Sort index. (read only)",
+                                "type": "integer"
+                            },
+                            "drawingGuid": {
+                                "description": "Drawing guid for autotexts; this is what a marker's linkData.referredDrawing takes. (read only)",
+                                "type": "string"
+                            },
+                            "bounds": {
+                                "description": "Bounding box on the layout. (read only)",
+                                "type": "object"
+                            },
+                            "scale": {
+                                "description": "Drawing scale denominator (100 for 1:100) = 1 / (viewScale x ratio). Write it to set ratio from the view scale; missing when viewScale is 0 (no scale).",
+                                "type": "number"
+                            },
+                            "layerIndex": {
+                                "description": "Layer attribute index.",
+                                "type": "integer"
+                            },
+                            "floorIndex": {
+                                "description": "Home story index. (read only)",
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                }
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "drawings"
+    ]
+}
+            },{
+                "name": "ModifyDrawings",
+                "version": "1.7.5",
+                "description": "Modifies Drawing elements on layouts: scale (denominator, sets the magnification from the view scale) or ratio, name, numbering, anchor, angle, color mode, pen table, frame, title settings, update mode. Reports fields that did not apply in notApplied.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "drawings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "elementId": {
+                        "$ref": "#/ElementId"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "description": "Custom drawing name (when nameType is CustomName).",
+                                "type": "string"
+                            },
+                            "nameType": {
+                                "description": "How the drawing is named.",
+                                "type": "string",
+                                "enum": [
+                                    "ViewOrSrcFileName",
+                                    "ViewIdAndName",
+                                    "CustomName"
+                                ]
+                            },
+                            "numberingType": {
+                                "description": "How the drawing is numbered.",
+                                "type": "string",
+                                "enum": [
+                                    "ByLayout",
+                                    "ByViewId",
+                                    "CustomNum"
+                                ]
+                            },
+                            "customNumber": {
+                                "description": "Custom drawing number (when numberingType is CustomNum).",
+                                "type": "string"
+                            },
+                            "isInNumbering": {
+                                "description": "Included in the numbering.",
+                                "type": "boolean"
+                            },
+                            "manualUpdate": {
+                                "description": "Manual (true) or automatic update.",
+                                "type": "boolean"
+                            },
+                            "includeInAutoTextsAndIES": {
+                                "description": "Included in autotexts and the interactive element schedule.",
+                                "type": "boolean"
+                            },
+                            "angle": {
+                                "description": "Rotation angle [rad].",
+                                "type": "number"
+                            },
+                            "ratio": {
+                                "description": "Magnification: drawing size / original size. The drawing scale is viewScale x ratio (see scale).",
+                                "type": "number"
+                            },
+                            "rasterizeDPI": {
+                                "description": "Rasterize PDF at this DPI.",
+                                "type": "number"
+                            },
+                            "anchorPoint": {
+                                "description": "Anchor point (when not useOwnOriginAsAnchor).",
+                                "type": "string",
+                                "enum": [
+                                    "LeftTop",
+                                    "MiddleTop",
+                                    "RightTop",
+                                    "LeftMiddle",
+                                    "MiddleMiddle",
+                                    "RightMiddle",
+                                    "LeftBottom",
+                                    "MiddleBottom",
+                                    "RightBottom"
+                                ]
+                            },
+                            "colorMode": {
+                                "description": "Original colors, black and white, or grayscale.",
+                                "type": "string",
+                                "enum": [
+                                    "OriginalColors",
+                                    "BlackAndWhite",
+                                    "GrayScale"
+                                ]
+                            },
+                            "penTableUsage": {
+                                "description": "Pen table used.",
+                                "type": "string",
+                                "enum": [
+                                    "UseOwnPenTable",
+                                    "UseModelPenTable",
+                                    "UsePenTableIndex"
+                                ]
+                            },
+                            "penTableIndex": {
+                                "description": "Pen table when penTableUsage is UsePenTableIndex.",
+                                "type": "integer"
+                            },
+                            "useOwnOriginAsAnchor": {
+                                "description": "The drawing's own origin is the anchor.",
+                                "type": "boolean"
+                            },
+                            "transparentBackground": {
+                                "description": "Transparent background.",
+                                "type": "boolean"
+                            },
+                            "cutWithFrame": {
+                                "description": "Clipped by its frame.",
+                                "type": "boolean"
+                            },
+                            "hasBorder": {
+                                "description": "Frame line shown.",
+                                "type": "boolean"
+                            },
+                            "borderLineTypeIndex": {
+                                "description": "Frame line type.",
+                                "type": "integer"
+                            },
+                            "borderPen": {
+                                "description": "Frame pen.",
+                                "type": "integer"
+                            },
+                            "borderSize": {
+                                "description": "Frame offset.",
+                                "type": "number"
+                            },
+                            "position": {
+                                "description": "Origin of the drawing on the layout.",
+                                "type": "object",
+                                "properties": {
+                                    "x": {
+                                        "type": "number"
+                                    },
+                                    "y": {
+                                        "type": "number"
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "x",
+                                    "y"
+                                ]
+                            },
+                            "title": {
+                                "description": "Drawing title.",
+                                "type": "object",
+                                "properties": {
+                                    "libraryPartIndex": {
+                                        "description": "Library part index of the title object.",
+                                        "type": "integer"
+                                    },
+                                    "previewMode": {
+                                        "description": "Drawing with title or title only.",
+                                        "type": "string",
+                                        "enum": [
+                                            "DrawingWithTitle",
+                                            "TitleOnly"
+                                        ]
+                                    },
+                                    "useUniformTextFormat": {
+                                        "description": "Uniform text format.",
+                                        "type": "boolean"
+                                    },
+                                    "font": {
+                                        "description": "Font index.",
+                                        "type": "integer"
+                                    },
+                                    "faceBits": {
+                                        "description": "Text style bits.",
+                                        "type": "integer"
+                                    },
+                                    "textPen": {
+                                        "description": "Text pen.",
+                                        "type": "integer"
+                                    },
+                                    "textSize": {
+                                        "description": "Text size [mm].",
+                                        "type": "number"
+                                    },
+                                    "flipped": {
+                                        "description": "Title flipped.",
+                                        "type": "boolean"
+                                    },
+                                    "useUniformSymbolPens": {
+                                        "description": "Uniform symbol pens.",
+                                        "type": "boolean"
+                                    },
+                                    "pen": {
+                                        "description": "Symbol pen.",
+                                        "type": "integer"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "scale": {
+                                "description": "Drawing scale denominator (100 for 1:100) = 1 / (viewScale x ratio). Write it to set ratio from the view scale; missing when viewScale is 0 (no scale).",
+                                "type": "number"
+                            },
+                            "layerIndex": {
+                                "description": "Layer attribute index.",
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false,
+                "required": [
+                    "elementId",
+                    "settings"
+                ]
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "drawings"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "results": {
+            "type": "array",
+            "items": {
+                "type": "object"
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "results"
+    ]
+}
+            },{
+                "name": "GetDrawingDefaults",
+                "version": "1.7.5",
+                "description": "Gets the default settings of the Drawing tool.",
+                "inputScheme": null,
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "settings": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "Custom drawing name (when nameType is CustomName).",
+                    "type": "string"
+                },
+                "nameType": {
+                    "description": "How the drawing is named.",
+                    "type": "string"
+                },
+                "numberingType": {
+                    "description": "How the drawing is numbered.",
+                    "type": "string"
+                },
+                "customNumber": {
+                    "description": "Custom drawing number (when numberingType is CustomNum).",
+                    "type": "string"
+                },
+                "isInNumbering": {
+                    "description": "Included in the numbering.",
+                    "type": "boolean"
+                },
+                "manualUpdate": {
+                    "description": "Manual (true) or automatic update.",
+                    "type": "boolean"
+                },
+                "includeInAutoTextsAndIES": {
+                    "description": "Included in autotexts and the interactive element schedule.",
+                    "type": "boolean"
+                },
+                "angle": {
+                    "description": "Rotation angle [rad].",
+                    "type": "number"
+                },
+                "ratio": {
+                    "description": "Magnification: drawing size / original size. The drawing scale is viewScale x ratio (see scale).",
+                    "type": "number"
+                },
+                "rasterizeDPI": {
+                    "description": "Rasterize PDF at this DPI.",
+                    "type": "number"
+                },
+                "anchorPoint": {
+                    "description": "Anchor point (when not useOwnOriginAsAnchor).",
+                    "type": "string"
+                },
+                "colorMode": {
+                    "description": "Original colors, black and white, or grayscale.",
+                    "type": "string"
+                },
+                "penTableUsage": {
+                    "description": "Pen table used.",
+                    "type": "string"
+                },
+                "penTableIndex": {
+                    "description": "Pen table when penTableUsage is UsePenTableIndex.",
+                    "type": "integer"
+                },
+                "useOwnOriginAsAnchor": {
+                    "description": "The drawing's own origin is the anchor.",
+                    "type": "boolean"
+                },
+                "transparentBackground": {
+                    "description": "Transparent background.",
+                    "type": "boolean"
+                },
+                "cutWithFrame": {
+                    "description": "Clipped by its frame.",
+                    "type": "boolean"
+                },
+                "hasBorder": {
+                    "description": "Frame line shown.",
+                    "type": "boolean"
+                },
+                "borderLineTypeIndex": {
+                    "description": "Frame line type.",
+                    "type": "integer"
+                },
+                "borderPen": {
+                    "description": "Frame pen.",
+                    "type": "integer"
+                },
+                "borderSize": {
+                    "description": "Frame offset.",
+                    "type": "number"
+                },
+                "position": {
+                    "description": "Origin of the drawing on the layout.",
+                    "type": "object",
+                    "properties": {
+                        "x": {
+                            "type": "number"
+                        },
+                        "y": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "x",
+                        "y"
+                    ]
+                },
+                "title": {
+                    "description": "Drawing title.",
+                    "type": "object",
+                    "properties": {
+                        "libraryPartIndex": {
+                            "description": "Library part index of the title object.",
+                            "type": "integer"
+                        },
+                        "previewMode": {
+                            "description": "Drawing with title or title only.",
+                            "type": "string"
+                        },
+                        "useUniformTextFormat": {
+                            "description": "Uniform text format.",
+                            "type": "boolean"
+                        },
+                        "font": {
+                            "description": "Font index.",
+                            "type": "integer"
+                        },
+                        "faceBits": {
+                            "description": "Text style bits.",
+                            "type": "integer"
+                        },
+                        "textPen": {
+                            "description": "Text pen.",
+                            "type": "integer"
+                        },
+                        "textSize": {
+                            "description": "Text size [mm].",
+                            "type": "number"
+                        },
+                        "flipped": {
+                            "description": "Title flipped.",
+                            "type": "boolean"
+                        },
+                        "useUniformSymbolPens": {
+                            "description": "Uniform symbol pens.",
+                            "type": "boolean"
+                        },
+                        "pen": {
+                            "description": "Symbol pen.",
+                            "type": "integer"
+                        },
+                        "titleElementId": {
+                            "description": "Element guid of the title object (its GDL parameters: GetGDLParametersOfElements). (read only)",
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "viewScale": {
+                    "description": "Scale of the source view (e.g. 0.01 for 1:100). (read only)",
+                    "type": "number"
+                },
+                "parentOriginalScale": {
+                    "description": "Parent scale at creation (image and PDF drawings). (read only)",
+                    "type": "number"
+                },
+                "storedInProject": {
+                    "description": "Stored in the project. (read only)",
+                    "type": "boolean"
+                },
+                "isScheduleAdjusted": {
+                    "description": "Interactive schedule adjusted. (read only)",
+                    "type": "boolean"
+                },
+                "isMultiPageDrawing": {
+                    "description": "Split to more layouts. (read only)",
+                    "type": "boolean"
+                },
+                "sortIndex": {
+                    "description": "Sort index. (read only)",
+                    "type": "integer"
+                },
+                "drawingGuid": {
+                    "description": "Drawing guid for autotexts; this is what a marker's linkData.referredDrawing takes. (read only)",
+                    "type": "string"
+                },
+                "bounds": {
+                    "description": "Bounding box on the layout. (read only)",
+                    "type": "object"
+                },
+                "scale": {
+                    "description": "Drawing scale denominator (100 for 1:100) = 1 / (viewScale x ratio). Write it to set ratio from the view scale; missing when viewScale is 0 (no scale).",
+                    "type": "number"
+                },
+                "layerIndex": {
+                    "description": "Layer attribute index.",
+                    "type": "integer"
+                },
+                "floorIndex": {
+                    "description": "Home story index. (read only)",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "settings"
+    ]
+}
+            },{
+                "name": "SetDrawingDefaults",
+                "version": "1.7.5",
+                "description": "Sets the default settings of the Drawing tool (applied to drawings placed afterwards, e.g. by CreateDrawings).",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "settings": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "Custom drawing name (when nameType is CustomName).",
+                    "type": "string"
+                },
+                "nameType": {
+                    "description": "How the drawing is named.",
+                    "type": "string",
+                    "enum": [
+                        "ViewOrSrcFileName",
+                        "ViewIdAndName",
+                        "CustomName"
+                    ]
+                },
+                "numberingType": {
+                    "description": "How the drawing is numbered.",
+                    "type": "string",
+                    "enum": [
+                        "ByLayout",
+                        "ByViewId",
+                        "CustomNum"
+                    ]
+                },
+                "customNumber": {
+                    "description": "Custom drawing number (when numberingType is CustomNum).",
+                    "type": "string"
+                },
+                "isInNumbering": {
+                    "description": "Included in the numbering.",
+                    "type": "boolean"
+                },
+                "manualUpdate": {
+                    "description": "Manual (true) or automatic update.",
+                    "type": "boolean"
+                },
+                "includeInAutoTextsAndIES": {
+                    "description": "Included in autotexts and the interactive element schedule.",
+                    "type": "boolean"
+                },
+                "angle": {
+                    "description": "Rotation angle [rad].",
+                    "type": "number"
+                },
+                "ratio": {
+                    "description": "Magnification: drawing size / original size. The drawing scale is viewScale x ratio (see scale).",
+                    "type": "number"
+                },
+                "rasterizeDPI": {
+                    "description": "Rasterize PDF at this DPI.",
+                    "type": "number"
+                },
+                "anchorPoint": {
+                    "description": "Anchor point (when not useOwnOriginAsAnchor).",
+                    "type": "string",
+                    "enum": [
+                        "LeftTop",
+                        "MiddleTop",
+                        "RightTop",
+                        "LeftMiddle",
+                        "MiddleMiddle",
+                        "RightMiddle",
+                        "LeftBottom",
+                        "MiddleBottom",
+                        "RightBottom"
+                    ]
+                },
+                "colorMode": {
+                    "description": "Original colors, black and white, or grayscale.",
+                    "type": "string",
+                    "enum": [
+                        "OriginalColors",
+                        "BlackAndWhite",
+                        "GrayScale"
+                    ]
+                },
+                "penTableUsage": {
+                    "description": "Pen table used.",
+                    "type": "string",
+                    "enum": [
+                        "UseOwnPenTable",
+                        "UseModelPenTable",
+                        "UsePenTableIndex"
+                    ]
+                },
+                "penTableIndex": {
+                    "description": "Pen table when penTableUsage is UsePenTableIndex.",
+                    "type": "integer"
+                },
+                "useOwnOriginAsAnchor": {
+                    "description": "The drawing's own origin is the anchor.",
+                    "type": "boolean"
+                },
+                "transparentBackground": {
+                    "description": "Transparent background.",
+                    "type": "boolean"
+                },
+                "cutWithFrame": {
+                    "description": "Clipped by its frame.",
+                    "type": "boolean"
+                },
+                "hasBorder": {
+                    "description": "Frame line shown.",
+                    "type": "boolean"
+                },
+                "borderLineTypeIndex": {
+                    "description": "Frame line type.",
+                    "type": "integer"
+                },
+                "borderPen": {
+                    "description": "Frame pen.",
+                    "type": "integer"
+                },
+                "borderSize": {
+                    "description": "Frame offset.",
+                    "type": "number"
+                },
+                "position": {
+                    "description": "Origin of the drawing on the layout.",
+                    "type": "object",
+                    "properties": {
+                        "x": {
+                            "type": "number"
+                        },
+                        "y": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "x",
+                        "y"
+                    ]
+                },
+                "title": {
+                    "description": "Drawing title.",
+                    "type": "object",
+                    "properties": {
+                        "libraryPartIndex": {
+                            "description": "Library part index of the title object.",
+                            "type": "integer"
+                        },
+                        "previewMode": {
+                            "description": "Drawing with title or title only.",
+                            "type": "string",
+                            "enum": [
+                                "DrawingWithTitle",
+                                "TitleOnly"
+                            ]
+                        },
+                        "useUniformTextFormat": {
+                            "description": "Uniform text format.",
+                            "type": "boolean"
+                        },
+                        "font": {
+                            "description": "Font index.",
+                            "type": "integer"
+                        },
+                        "faceBits": {
+                            "description": "Text style bits.",
+                            "type": "integer"
+                        },
+                        "textPen": {
+                            "description": "Text pen.",
+                            "type": "integer"
+                        },
+                        "textSize": {
+                            "description": "Text size [mm].",
+                            "type": "number"
+                        },
+                        "flipped": {
+                            "description": "Title flipped.",
+                            "type": "boolean"
+                        },
+                        "useUniformSymbolPens": {
+                            "description": "Uniform symbol pens.",
+                            "type": "boolean"
+                        },
+                        "pen": {
+                            "description": "Symbol pen.",
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "scale": {
+                    "description": "Drawing scale denominator (100 for 1:100) = 1 / (viewScale x ratio). Write it to set ratio from the view scale; missing when viewScale is 0 (no scale).",
+                    "type": "number"
+                },
+                "layerIndex": {
+                    "description": "Layer attribute index.",
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "settings"
+    ]
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "settings after the change, notApplied."
+}
+            },{
+                "name": "Get3DWindowSettings",
+                "version": "1.7.5",
+                "description": "Gets the size (pixels) and zoom of the 3D window.",
+                "inputScheme": null,
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "hSize": {
+            "description": "Width of the 3D window [pixels]. Written together with vSize (sets setWindowSize).",
+            "type": "integer"
+        },
+        "vSize": {
+            "description": "Height of the 3D window [pixels].",
+            "type": "integer"
+        },
+        "zoomScaleX": {
+            "description": "Zoom scale X.",
+            "type": "number"
+        },
+        "zoomScaleY": {
+            "description": "Zoom scale Y.",
+            "type": "number"
+        },
+        "zoomDisplacementX": {
+            "description": "Zoom displacement X.",
+            "type": "number"
+        },
+        "zoomDisplacementY": {
+            "description": "Zoom displacement Y.",
+            "type": "number"
+        },
+        "setWindowSize": {
+            "description": "Apply hSize/vSize (set automatically when they are given).",
+            "type": "boolean"
+        },
+        "setZoom": {
+            "description": "Apply the zoom values (set automatically when one of them is given).",
+            "type": "boolean"
+        }
+    },
+    "additionalProperties": false
+}
+            },{
+                "name": "Set3DWindowSettings",
+                "version": "1.7.5",
+                "description": "Sets the size (pixels) and/or zoom of the 3D window, e.g. to fix the frame of a 3D view before it is placed as a drawing.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "hSize": {
+            "description": "Width of the 3D window [pixels]. Written together with vSize (sets setWindowSize).",
+            "type": "integer"
+        },
+        "vSize": {
+            "description": "Height of the 3D window [pixels].",
+            "type": "integer"
+        },
+        "zoomScaleX": {
+            "description": "Zoom scale X.",
+            "type": "number"
+        },
+        "zoomScaleY": {
+            "description": "Zoom scale Y.",
+            "type": "number"
+        },
+        "zoomDisplacementX": {
+            "description": "Zoom displacement X.",
+            "type": "number"
+        },
+        "zoomDisplacementY": {
+            "description": "Zoom displacement Y.",
+            "type": "number"
+        },
+        "setWindowSize": {
+            "description": "Apply hSize/vSize (set automatically when they are given).",
+            "type": "boolean"
+        },
+        "setZoom": {
+            "description": "Apply the zoom values (set automatically when one of them is given).",
+            "type": "boolean"
+        }
+    },
+    "additionalProperties": false
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "The settings after the change (as Get3DWindowSettings) and notApplied."
+}
+            },{
+                "name": "Get3DStyles",
+                "version": "1.7.5",
+                "description": "Gets the 3D styles of the project, the current one, and every setting of each: model display, contours, sky and ground (background) colors, monochrome model, shading, vectorial shadows and hatching.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "names": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "Only these styles (default: all)."
+        }
+    },
+    "additionalProperties": false
+},
+                "outputScheme": {
+    "type": "object",
+    "properties": {
+        "current": {
+            "type": "string"
+        },
+        "styles": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "description": "Name of the style (identifies it; renaming is not supported). (read only)",
+                        "type": "string"
+                    },
+                    "engineId": {
+                        "description": "3D engine id.",
+                        "type": "integer"
+                    },
+                    "model": {
+                        "description": "Model display: Block, WireFrame, HiddenLine, Shading.",
+                        "type": "string"
+                    },
+                    "transparency": {
+                        "description": "Transparency in the model.",
+                        "type": "boolean"
+                    },
+                    "monochromeEnabled": {
+                        "description": "Monochrome model (white model with monochromeSurfaceColor).",
+                        "type": "boolean"
+                    },
+                    "monochromeSurfaceColor": {
+                        "description": "Surface color of the monochrome model.",
+                        "type": "object",
+                        "properties": {
+                            "red": {
+                                "type": "number"
+                            },
+                            "green": {
+                                "type": "number"
+                            },
+                            "blue": {
+                                "type": "number"
+                            }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "red",
+                            "green",
+                            "blue"
+                        ]
+                    },
+                    "monochromeContourColor": {
+                        "description": "Contour color of the monochrome model.",
+                        "type": "object",
+                        "properties": {
+                            "red": {
+                                "type": "number"
+                            },
+                            "green": {
+                                "type": "number"
+                            },
+                            "blue": {
+                                "type": "number"
+                            }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "red",
+                            "green",
+                            "blue"
+                        ]
+                    },
+                    "backgroundAsInRendering": {
+                        "description": "Background as in the rendering settings.",
+                        "type": "boolean"
+                    },
+                    "chainBackgroundColors": {
+                        "description": "Sky and ground colors linked (one color).",
+                        "type": "boolean"
+                    },
+                    "skyColor": {
+                        "description": "Sky color.",
+                        "type": "object",
+                        "properties": {
+                            "red": {
+                                "type": "number"
+                            },
+                            "green": {
+                                "type": "number"
+                            },
+                            "blue": {
+                                "type": "number"
+                            }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "red",
+                            "green",
+                            "blue"
+                        ]
+                    },
+                    "groundColor": {
+                        "description": "Ground (background) color.",
+                        "type": "object",
+                        "properties": {
+                            "red": {
+                                "type": "number"
+                            },
+                            "green": {
+                                "type": "number"
+                            },
+                            "blue": {
+                                "type": "number"
+                            }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "red",
+                            "green",
+                            "blue"
+                        ]
+                    },
+                    "contours": {
+                        "description": "Contours of the shaded model: Draft, Off, Best.",
+                        "type": "string"
+                    },
+                    "vectorialSunShadow": {
+                        "description": "Vectorial sun shadows.",
+                        "type": "string"
+                    },
+                    "vectorialHatching": {
+                        "description": "Vectorial 3D hatching.",
+                        "type": "boolean"
+                    },
+                    "contourThickness": {
+                        "description": "Contour line thickness.",
+                        "type": "integer"
+                    },
+                    "silhouetteThickness": {
+                        "description": "Silhouette line thickness.",
+                        "type": "integer"
+                    },
+                    "vectorialHatchingThickness": {
+                        "description": "Vectorial hatching line thickness.",
+                        "type": "integer"
+                    },
+                    "shadowContourThickness": {
+                        "description": "Shadow contour thickness.",
+                        "type": "integer"
+                    },
+                    "castShadowPercent": {
+                        "description": "Cast shadow intensity [%].",
+                        "type": "integer"
+                    },
+                    "shadingPercent": {
+                        "description": "Shading intensity [%].",
+                        "type": "integer"
+                    },
+                    "shadowElevation": {
+                        "description": "Elevation of the one-level shadow plane.",
+                        "type": "number"
+                    },
+                    "show3DHotspotsOnly": {
+                        "description": "Show 3D hotspots only.",
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": false
+            }
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "current",
+        "styles"
+    ]
+}
+            },{
+                "name": "Set3DStyle",
+                "version": "1.7.5",
+                "description": "Changes or creates a 3D style (sky and ground colors, background as in rendering, model display, contours, monochrome, shadows, line thicknesses) and optionally makes it current. Anti-aliasing is not part of the Archicad API.",
+                "inputScheme": {
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "Name of the 3D style to change (or create). Missing = the current style."
+        },
+        "create": {
+            "type": "boolean",
+            "description": "Create a new style with this name, starting from the current style's values."
+        },
+        "makeCurrent": {
+            "type": "boolean",
+            "description": "Not supported (refused): ACAPI_View_SetCurrent3DStyle crashes Archicad 29 through the JSON API. To change what the 3D window shows, change the current style (omit name)."
+        },
+        "settings": {
+            "type": "object",
+            "properties": {
+                "engineId": {
+                    "description": "3D engine id.",
+                    "type": "integer"
+                },
+                "model": {
+                    "description": "Model display: Block, WireFrame, HiddenLine, Shading.",
+                    "type": "string",
+                    "enum": [
+                        "Block",
+                        "WireFrame",
+                        "HiddenLine",
+                        "Shading"
+                    ]
+                },
+                "transparency": {
+                    "description": "Transparency in the model.",
+                    "type": "boolean"
+                },
+                "monochromeEnabled": {
+                    "description": "Monochrome model (white model with monochromeSurfaceColor).",
+                    "type": "boolean"
+                },
+                "monochromeSurfaceColor": {
+                    "description": "Surface color of the monochrome model.",
+                    "type": "object",
+                    "properties": {
+                        "red": {
+                            "type": "number"
+                        },
+                        "green": {
+                            "type": "number"
+                        },
+                        "blue": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "red",
+                        "green",
+                        "blue"
+                    ]
+                },
+                "monochromeContourColor": {
+                    "description": "Contour color of the monochrome model.",
+                    "type": "object",
+                    "properties": {
+                        "red": {
+                            "type": "number"
+                        },
+                        "green": {
+                            "type": "number"
+                        },
+                        "blue": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "red",
+                        "green",
+                        "blue"
+                    ]
+                },
+                "backgroundAsInRendering": {
+                    "description": "Background as in the rendering settings.",
+                    "type": "boolean"
+                },
+                "chainBackgroundColors": {
+                    "description": "Sky and ground colors linked (one color).",
+                    "type": "boolean"
+                },
+                "skyColor": {
+                    "description": "Sky color.",
+                    "type": "object",
+                    "properties": {
+                        "red": {
+                            "type": "number"
+                        },
+                        "green": {
+                            "type": "number"
+                        },
+                        "blue": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "red",
+                        "green",
+                        "blue"
+                    ]
+                },
+                "groundColor": {
+                    "description": "Ground (background) color.",
+                    "type": "object",
+                    "properties": {
+                        "red": {
+                            "type": "number"
+                        },
+                        "green": {
+                            "type": "number"
+                        },
+                        "blue": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "red",
+                        "green",
+                        "blue"
+                    ]
+                },
+                "contours": {
+                    "description": "Contours of the shaded model: Draft, Off, Best.",
+                    "type": "string",
+                    "enum": [
+                        "Draft",
+                        "Off",
+                        "Best"
+                    ]
+                },
+                "vectorialSunShadow": {
+                    "description": "Vectorial sun shadows.",
+                    "type": "string",
+                    "enum": [
+                        "Off",
+                        "ContoursOffAllSurfaces",
+                        "ContoursOnAllSurfaces",
+                        "ContoursOffOneLevel",
+                        "ContoursOnOneLevel"
+                    ]
+                },
+                "vectorialHatching": {
+                    "description": "Vectorial 3D hatching.",
+                    "type": "boolean"
+                },
+                "contourThickness": {
+                    "description": "Contour line thickness.",
+                    "type": "integer"
+                },
+                "silhouetteThickness": {
+                    "description": "Silhouette line thickness.",
+                    "type": "integer"
+                },
+                "vectorialHatchingThickness": {
+                    "description": "Vectorial hatching line thickness.",
+                    "type": "integer"
+                },
+                "shadowContourThickness": {
+                    "description": "Shadow contour thickness.",
+                    "type": "integer"
+                },
+                "castShadowPercent": {
+                    "description": "Cast shadow intensity [%].",
+                    "type": "integer"
+                },
+                "shadingPercent": {
+                    "description": "Shading intensity [%].",
+                    "type": "integer"
+                },
+                "shadowElevation": {
+                    "description": "Elevation of the one-level shadow plane.",
+                    "type": "number"
+                },
+                "show3DHotspotsOnly": {
+                    "description": "Show 3D hotspots only.",
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "additionalProperties": false
+},
+                "outputScheme": {
+    "type": "object",
+    "description": "style after the change (as Get3DStyles), current, notApplied."
+}
             }]
         },{
             "name": "Graphic Override Commands",

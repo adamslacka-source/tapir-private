@@ -10478,6 +10478,7 @@ GS::Optional<GS::UniString> CreateSectionsCommand::GetInputParametersSchema () c
                         "endCoordinate": { "$ref": "#/Coordinate2D" },
                         "depth": { "type": "number" },
                         "name": { "type": "string" },
+                        "referenceId": { "type": "string", "description": "Reference ID of the section (marker text, navigator ID). Archicad 29 keeps the ID of an existing section, so give it here. Default: the tool default." },
                         "floorIndex": { "type": "integer" }
                     },
                     "additionalProperties": false,
@@ -10550,6 +10551,11 @@ GS::ObjectState CreateSectionsCommand::Execute (const GS::ObjectState& parameter
             GS::UniString name;
             if (data.Get ("name", name)) {
                 GS::ucscpy (element.cutPlane.segment.cutPlName, name.ToUStr ().Get ());
+            }
+            GS::UniString referenceId;
+            if (data.Get ("referenceId", referenceId)) {
+                GS::ucsncpy (element.cutPlane.segment.cutPlIdStr, referenceId.ToUStr ().Get (), API_UniLongNameLen);
+                element.cutPlane.segment.cutPlIdStr[API_UniLongNameLen - 1] = 0;
             }
 
             const double dx = endCoord.x - startCoord.x;
