@@ -46,6 +46,6 @@ TAPIR_DOC_COMMAND (Set3DStyleCommand)
 
 #undef TAPIR_DOC_COMMAND
 
-// Used by RenameNavigatorItem: sets the reference ID of the section, elevation or interior
-// elevation segment whose view database is the given one. NoValue when no such element exists.
-GS::Optional<GSErrCode> SetCutPlaneReferenceIdOfDatabase (const API_DatabaseUnId& databaseUnId, const GS::UniString& newId, GS::UniString& errMessage);
+// Sets the ID (uiId) and/or name of the Project Map item of a section/elevation/interior elevation
+// view database. NoValue when no such navigator item exists.
+GS::Optional<GSErrCode> SetViewNavigatorIdAndName (const API_DatabaseUnId& databaseUnId, API_ElemTypeID typeId, const GS::UniString* newId, const GS::UniString* newName, GS::UniString& errMessage);

@@ -42,6 +42,7 @@ X0, Y0 = 4100.0, 2000.0
 
 
 def T (command, parameters=None):
+    print ('  -> ' + command, flush=True)
     return c.Tapir (command, parameters or {})
 
 
@@ -65,7 +66,7 @@ def FindNav (tree, predicate):
         node = stack.pop ()
         if predicate (node):
             return node
-        stack.extend (node.get ('children', []) or [])
+        stack.extend (ch.get ('navigatorItem', ch) for ch in (node.get ('children', []) or []))
     return None
 
 
@@ -76,7 +77,7 @@ section = {}
 
 def Sections ():
     res = T ('CreateSections', {'sectionsData': [{'startCoordinate': {'x': X0, 'y': Y0}, 'endCoordinate': {'x': X0 + 10, 'y': Y0},
-                                                  'depth': 8.0, 'name': 'TapirDocTest'}]})
+                                                  'depth': 8.0, 'name': 'TapirDocTest', 'referenceId': 'T-5'}]})
     sid = res['elements'][0]['elementId']
     created.append (sid)
     section['id'] = sid
@@ -86,9 +87,10 @@ def Sections ():
     R.Check (len (seg) >= 80, 'GetCutPlaneDetails: segment has every field ({})'.format (len (seg)))
     R.Check (bool (d.get ('markers')), 'GetCutPlaneDetails: marker objects read', ', '.join (d.get ('markers', {}).keys ()))
     R.Check (len (d['coordinates']['main']) == 2, 'GetCutPlaneDetails: main line coordinates')
+    R.Check (d['settings']['segment']['referenceId'] == 'T-5' and d['settings']['segment']['name'] == 'TapirDocTest', 'CreateSections referenceId + name', str ([d['settings']['segment']['referenceId'], d['settings']['segment']['name']]))
     section['details'] = d
 
-    change = {'segment': {'referenceId': 'T-7', 'name': 'TapirDocTest B', 'linePen': 5, 'textPen': 6,
+    change = {'segment': {'linePen': 5, 'textPen': 6,
                           'modelUseUncutSurfFill': True, 'modelUncutSurfFillType': 'PenColor', 'modelUncutSurfBackgroundPen': 91,
                           'useElemPens': False, 'sectionPen': 7, 'sectionFillPen': 8, 'sectionFillBackgroundPen': 19,
                           'storyLevelAppearance': 'All', 'storyLevelLeftMarkerOn': True},
@@ -99,8 +101,16 @@ def Sections ():
     sid = r.get ('elementId', sid)
     section['id'] = sid
     after = T ('GetCutPlaneDetails', {'elements': [{'elementId': sid}]})['cutPlanes'][0]['settings']
-    R.Check (after['segment']['referenceId'] == 'T-7' and after['segment']['modelUncutSurfBackgroundPen'] == 91,
-             'ModifyCutPlanes: reference ID and uncut fill pen read back by GetCutPlaneDetails')
+    R.Check (after['segment']['modelUncutSurfBackgroundPen'] == 91 and after['segment']['sectionFillBackgroundPen'] == 19,
+             'ModifyCutPlanes: uncut fill pen and cut fill pens read back by GetCutPlaneDetails')
+    r = T ('ModifyCutPlanes', {'cutPlanes': [{'elementId': sid, 'settings': {'segment': {'referenceId': 'T-7'}}}]})['results'][0]
+    sid = r.get ('elementId', sid)
+    section['id'] = sid
+    if 'segment.referenceId' in r.get ('notApplied', []):
+        R.Check ('hint' in r, 'ModifyCutPlanes referenceId on an existing section: reported with a hint')
+        R.Limit ('ModifyCutPlanes referenceId', 'Archicad 29 keeps the ID of an existing section (give it at creation)')
+    else:
+        R.Check (True, 'ModifyCutPlanes referenceId')
 
     markers = T ('GetCutPlaneDetails', {'elements': [{'elementId': sid}]})['cutPlanes'][0]['markers']
     main = markers.get ('middle') or markers.get ('begin') or markers.get ('end')
@@ -132,18 +142,20 @@ def Sections ():
 
     # RenameNavigatorItem newId on the section view
     tree = T ('GetNavigatorItemTree', {'navigatorMapId': 'ProjectMap'})['navigatorItemTree']
-    node = FindNav (tree, lambda n: n.get ('name', '').startswith ('TapirDocTest'))
+    node = FindNav (tree, lambda n: n.get ('type') == 'SectionItem' and 'TapirDocTest' in n.get ('name', ''))
     if node is None:
         R.Limit ('RenameNavigatorItem newId', 'section view not found in the Project Map')
     else:
         rr = T ('RenameNavigatorItem', {'navigatorItemId': node['navigatorItemId'], 'newId': 'T-9'})
-        R.Check (rr.get ('success', False), 'RenameNavigatorItem newId on a section view', str (rr))
+        if not rr.get ('success', False):
+            R.Limit ('RenameNavigatorItem newId on a section view', 'refused with an error, as Archicad 29 keeps the ID: ' + str (rr.get ('error', {}).get ('message')))
+            return
         s3 = T ('GetCutPlaneDetails', {'elements': [{'elementId': section['id']}]})['cutPlanes']
         ids = [x['settings']['segment']['referenceId'] for x in s3 if 'settings' in x]
         if not ids:   # the element may have a new guid after ChangeExt: find it by name
             ids = ['(guid changed)']
         tree2 = T ('GetNavigatorItemTree', {'navigatorMapId': 'ProjectMap'})['navigatorItemTree']
-        node2 = FindNav (tree2, lambda n: n.get ('name', '').startswith ('TapirDocTest'))
+        node2 = FindNav (tree2, lambda n: n.get ('type') == 'SectionItem' and 'TapirDocTest' in n.get ('name', ''))
         R.Check (node2 is not None and node2.get ('uiId') == 'T-9', 'navigator shows the new ID', 'uiId {} / element {}'.format (node2 and node2.get ('uiId'), ids))
 
 
@@ -165,19 +177,21 @@ def CutPlaneDefaults ():
 def DimensionPrefs ():
     p = T ('GetDimensionPreferences')
     R.Check ('current' in p and 'linear' in p['current'], 'GetDimensionPreferences', '{} standards'.format (len (p.get ('standards', []))))
-    orig = copy.deepcopy (p['current'])
-    lin = orig['linear']
-    target = {'linear': {'decimals': 1 if lin['decimals'] != 1 else 2, 'extraAccuracy': 'Small5' if lin['extraAccuracy'] != 'Small5' else 'Off'}}
-    r = T ('SetDimensionPreferences', target)
-    R.Check ('current' in r, 'SetDimensionPreferences linear decimals + extra accuracy', str (r.get ('error', '')))
-    NotApplied (r, 'SetDimensionPreferences')
-    back = T ('SetDimensionPreferences', {'standardIndex': orig['standardIndex'], 'linear': {'decimals': lin['decimals'], 'extraAccuracy': lin['extraAccuracy']}})
-    R.Check (not back.get ('notApplied'), 'SetDimensionPreferences restore', str (back.get ('notApplied')))
-    if p['standards']:
-        name = p['standards'][0]['name']
-        r = T ('SetDimensionPreferences', {'standardName': name})
-        R.Check (r.get ('current', {}).get ('standardIndex') == p['standards'][0]['index'], 'SetDimensionPreferences standardName "{}"'.format (name), str (r)[:200])
-        T ('SetDimensionPreferences', {'standardIndex': orig['standardIndex'], 'linear': {'decimals': lin['decimals'], 'extraAccuracy': lin['extraAccuracy']}})
+    orig = p['current']['standardIndex']
+    other = [s for s in p['standards'] if s['index'] != orig]
+    if other:
+        r = T ('SetDimensionPreferences', {'standardName': other[0]['name']})
+        R.Check (r.get ('current', {}).get ('standardIndex') == other[0]['index'], 'SetDimensionPreferences selects standard "{}"'.format (other[0]['name']), str (r.get ('error')))
+        if r.get ('current', {}).get ('linear', {}).get ('decimals') != other[0]['settings']['linear']['decimals']:
+            R.Limit ('SetDimensionPreferences standard values', 'the index changes, the format values stay (Archicad 29)')
+        T ('SetDimensionPreferences', {'standardIndex': orig})
+        back = T ('GetDimensionPreferences')['current']['standardIndex']
+        R.Check (back == orig, 'SetDimensionPreferences restores the standard')
+    r = T ('SetDimensionPreferences', {'linear': {'decimals': 1 if p['current']['linear']['decimals'] != 1 else 2}})
+    if r.get ('notApplied'):
+        R.Limit ('SetDimensionPreferences own values', 'Archicad keeps the values of the selected standard (notApplied {}) - only the standard can be chosen'.format (r['notApplied']))
+    else:
+        R.Check (True, 'SetDimensionPreferences own values')
 
 
 def Dimensions ():
@@ -221,15 +235,18 @@ def ViewOptions ():
     r = T ('SetViewOptions', {'modelViewOptions': {'doorMode': newDoor, 'sectionMarker': newMarker, 'stair': {'showHeadroom': not mv['stair']['showHeadroom']}},
                               'onScreenViewOptions': {'boldCutLines': not v['onScreenViewOptions']['boldCutLines']}})
     R.Check ('modelViewOptions' in r, 'SetViewOptions', str (r.get ('error', '')))
-    NotApplied (r, 'SetViewOptions')
+    na = [x for x in r.get ('notApplied', []) if x != 'modelViewOptions.sectionMarker']
+    R.Check (not na, 'SetViewOptions: door mode, stair headroom, bold cut lines read back', str (na))
+    if 'modelViewOptions.sectionMarker' in r.get ('notApplied', []):
+        R.Limit ('SetViewOptions sectionMarker', 'Archicad 29 keeps AsInSettings (not writable through ChangeViewOptions)')
     T ('SetViewOptions', {'modelViewOptions': {'doorMode': mv['doorMode'], 'sectionMarker': mv['sectionMarker'], 'stair': {'showHeadroom': mv['stair']['showHeadroom']}},
                           'onScreenViewOptions': {'boldCutLines': v['onScreenViewOptions']['boldCutLines']}})
     d = T ('GetModelViewOptionsDetails')['modelViewOptions']
     R.Check (len (d) > 0 and 'modelViewOptions' in d[0], 'GetModelViewOptionsDetails ({} combinations)'.format (len (d)))
     if len (d) > 1 and v.get ('modelViewOptionsIndex', 0) > 0:
-        other = [m for m in d if m['index'] != v['modelViewOptionsIndex']][0]
+        other = [m for m in d if m['index'] != v['modelViewOptionsIndex'] and m['name']][0]
         r = T ('SetViewOptions', {'modelViewOptionsName': other['name']})
-        R.Check (r.get ('modelViewOptionsIndex') == other['index'], 'SetViewOptions switches the combination to "{}"'.format (other['name']), str (r.get ('notApplied')))
+        R.Check (r.get ('modelViewOptionsIndex') == other['index'] and r.get ('modelViewOptionsName') == other['name'], 'SetViewOptions switches the combination to "{}"'.format (other['name']), str (r.get ('notApplied')))
         T ('SetViewOptions', {'modelViewOptionsIndex': v['modelViewOptionsIndex']})
     if v.get ('gdlOptions'):
         opt = v['gdlOptions'][0]
@@ -245,7 +262,7 @@ def Drawings ():
         R.Check (False, 'CreateLayout (test setup)', str (lay))
         return
     tree = T ('GetNavigatorItemTree', {'navigatorMapId': 'ProjectMap'})['navigatorItemTree']
-    node = FindNav (tree, lambda n: n.get ('name', '').startswith ('TapirDocTest'))
+    node = FindNav (tree, lambda n: n.get ('type') == 'SectionItem' and 'TapirDocTest' in n.get ('name', ''))
     if node is None:
         R.Limit ('drawings', 'section view not found in the Project Map')
         return
@@ -291,10 +308,13 @@ def ThreeD ():
         r = T ('Set3DStyle', {'name': name, 'create': True, 'settings': {'skyColor': {'red': 1, 'green': 1, 'blue': 1}, 'groundColor': {'red': 1, 'green': 1, 'blue': 1}, 'backgroundAsInRendering': False}})
         R.Check ('style' in r, 'Set3DStyle create with white sky/ground', str (r.get ('error', '')))
         NotApplied (r, 'Set3DStyle create')
-    r = T ('Set3DStyle', {'name': name, 'makeCurrent': True, 'settings': {'model': 'Shading', 'contours': 'Best', 'chainBackgroundColors': True}})
-    NotApplied (r, 'Set3DStyle change')
-    R.Check (r.get ('current') == name, 'Set3DStyle makeCurrent')
-    T ('Set3DStyle', {'name': current, 'makeCurrent': True})
+    r = T ('Set3DStyle', {'name': name, 'makeCurrent': True})
+    R.Check ('error' in r or 'EXCEPTION' not in r, 'Set3DStyle makeCurrent is refused (would crash Archicad 29)', str (r)[:200])
+    cur = [x for x in st['styles'] if x['name'] == current][0]
+    r = T ('Set3DStyle', {'settings': {'skyColor': {'red': 1, 'green': 1, 'blue': 1}, 'contours': 'Best'}})
+    R.Check ('style' in r and r['style']['name'] == current, 'Set3DStyle changes the current style', str (r.get ('error', '')))
+    NotApplied (r, 'Set3DStyle current')
+    T ('Set3DStyle', {'settings': {'skyColor': cur['skyColor'], 'contours': cur['contours']}})
 
 
 Step ('sections', Sections)

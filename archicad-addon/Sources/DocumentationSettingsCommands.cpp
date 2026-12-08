@@ -105,17 +105,56 @@ void SetElemType (API_Element& element, API_ElemTypeID typeId)
 #endif
 }
 
-GS::ObjectState CoordsToList (const API_Coord* coords)
+void AddCoordList (GS::ObjectState& os, const char* name, const API_Coord* coords)
 {
-    GS::ObjectState holder;
-    const auto& list = holder.AddList<GS::ObjectState> ("coords");
+    const auto& list = os.AddList<GS::ObjectState> (name);
     if (coords != nullptr) {
         const GSSize n = BMGetPtrSize (reinterpret_cast<GSConstPtr> (coords)) / sizeof (API_Coord);
         for (GSSize ii = 0; ii < n; ++ii) {
             list (GS::ObjectState ("x", coords[ii].x, "y", coords[ii].y));
         }
     }
-    return holder;
+}
+
+// Copies one field of any type. ObjectState::Get (name) gives a pointer only for object fields
+// (nullptr for numbers, strings and lists), so fields are copied by their type.
+void CopyField (const GS::ObjectState& from, const GS::String& name, GS::ObjectState& to)
+{
+    switch (from.GetType (name)) {
+        case GS::ObjectState::Bool:   { bool v = false; from.Get (name, v); to.Add (name, v); break; }
+        case GS::ObjectState::Int:
+        case GS::ObjectState::UInt:   { Int64 v = 0; from.Get (name, v); to.Add (name, v); break; }
+        case GS::ObjectState::Real:   { double v = 0.0; from.Get (name, v); to.Add (name, v); break; }
+        case GS::ObjectState::String: { GS::UniString v; from.Get (name, v); to.Add (name, v); break; }
+        case GS::ObjectState::Object: { const GS::ObjectState* v = from.Get (name); if (v != nullptr) to.Add (name, *v); break; }
+        case GS::ObjectState::List: {
+            GS::Array<GS::ObjectState> objects;
+            GS::Array<double> numbers;
+            GS::Array<GS::UniString> strings;
+            if (from.Get (name, objects)) {
+                const auto& l = to.AddList<GS::ObjectState> (name);
+                for (const auto& o : objects) l (o);
+            } else if (from.Get (name, numbers)) {
+                const auto& l = to.AddList<double> (name);
+                for (double d : numbers) l (d);
+            } else if (from.Get (name, strings)) {
+                const auto& l = to.AddList<GS::UniString> (name);
+                for (const auto& t : strings) l (t);
+            }
+            break;
+        }
+    }
+}
+
+GS::ObjectState WithoutField (const GS::ObjectState& os, const char* skipped)
+{
+    GS::ObjectState result;
+    for (const GS::String& name : os.GetFieldNames ()) {
+        if (name != skipped) {
+            CopyField (os, name, result);
+        }
+    }
+    return result;
 }
 
 // Reads a placed marker object (a library part instance owned by a section, elevation or interior
@@ -356,9 +395,9 @@ GS::ObjectState GetCutPlaneDetailsCommand::Execute (const GS::ObjectState& param
         os.Add ("markers", markers);
 
         GS::ObjectState coordinates;
-        coordinates.Add ("main", *CoordsToList (memo.sectionSegmentMainCoords).Get ("coords"));
-        coordinates.Add ("distant", *CoordsToList (memo.sectionSegmentDistCoords).Get ("coords"));
-        coordinates.Add ("depth", *CoordsToList (memo.sectionSegmentDepthCoords).Get ("coords"));
+        AddCoordList (coordinates, "main", memo.sectionSegmentMainCoords);
+        AddCoordList (coordinates, "distant", memo.sectionSegmentDistCoords);
+        AddCoordList (coordinates, "depth", memo.sectionSegmentDepthCoords);
         os.Add ("coordinates", coordinates);
 
         if (typeId == API_InteriorElevationID && memo.intElevSegments != nullptr) {
@@ -633,12 +672,7 @@ GS::ObjectState ModifyCutPlanesCommand::Execute (const GS::ObjectState& paramete
                 GS::ObjectState requested = *settings;
                 if (typeId == API_InteriorElevationID && requested.Contains ("segment")) {
                     // Segment values are checked per segment below.
-                    GS::ObjectState withoutSegment;
-                    for (const GS::String& name : requested.GetFieldNames ()) {
-                        if (name != "segment") {
-                            withoutSegment.Add (name, *requested.Get (name));
-                        }
-                    }
+                    const GS::ObjectState withoutSegment = WithoutField (requested, "segment");
                     CollectNotApplied (withoutSegment, CutPlaneSettingsToObjectState (after, typeId), "", notApplied);
                     API_ElementMemo afterMemo = {};
                     if (ACAPI_Element_GetMemo (newGuid, &afterMemo, APIMemoMask_All) == NoError && afterMemo.intElevSegments != nullptr) {
@@ -653,6 +687,9 @@ GS::ObjectState ModifyCutPlanesCommand::Execute (const GS::ObjectState& paramete
                     ACAPI_DisposeElemMemoHdls (&afterMemo);
                 } else {
                     CollectNotApplied (requested, CutPlaneSettingsToObjectState (after, typeId), "", notApplied);
+                    if (notApplied.Contains ("segment.referenceId") || notApplied.Contains ("segment.name")) {
+                        result.Add ("hint", "Archicad 29 keeps the reference ID and the name of an existing section/elevation (neither ChangeExt nor the navigator item change them). Give them at creation: CreateSections referenceId/name, or SetCutPlaneDefaults segment.referenceId/name before creating.");
+                    }
                 }
             }
             results (WithNotApplied (result, notApplied));
@@ -822,67 +859,44 @@ GS::ObjectState SetCutPlaneDefaultsCommand::Execute (const GS::ObjectState& para
     return WithNotApplied (GS::ObjectState ("success", true), notApplied);
 }
 
-// Used by RenameNavigatorItem (newId of a section, elevation or interior elevation view).
-GS::Optional<GSErrCode> SetCutPlaneReferenceIdOfDatabase (const API_DatabaseUnId& databaseUnId, const GS::UniString& newId, GS::UniString& errMessage)
+// The reference ID and the name of a section/elevation view live on its Project Map navigator item
+// (uiId + customUiId, uName + customName): Archicad 29 keeps API_SectionSegment.cutPlIdStr in step
+// with it and ignores a cutPlIdStr written through ACAPI_Element_ChangeExt (checked live).
+GS::Optional<GSErrCode> SetViewNavigatorIdAndName (const API_DatabaseUnId& databaseUnId, API_ElemTypeID typeId, const GS::UniString* newId, const GS::UniString* newName, GS::UniString& errMessage)
 {
-    const API_ElemTypeID types[] = { API_CutPlaneID, API_ElevationID, API_InteriorElevationID };
-    for (API_ElemTypeID typeId : types) {
-        GS::Array<API_Guid> guids;
-        ACAPI_Element_GetElemList (typeId, &guids);
-        for (const API_Guid& guid : guids) {
-            API_Element element = {};
-            element.header.guid = guid;
-            if (ACAPI_Element_Get (&element) != NoError) {
-                continue;
-            }
-            Int32 segmentIndex = -1;
-            API_ElementMemo memo = {};
-            const GS::OnExit cleanup ([&] () { ACAPI_DisposeElemMemoHdls (&memo); });
-            if (typeId == API_InteriorElevationID) {
-                ACAPI_Element_GetMemo (guid, &memo, APIMemoMask_All);
-                const GSSize nSeg = memo.intElevSegments != nullptr ? BMGetPtrSize (reinterpret_cast<GSConstPtr> (memo.intElevSegments)) / sizeof (API_SectionSegment) : 0;
-                for (GSSize ii = 0; ii < nSeg; ++ii) {
-                    if (memo.intElevSegments[ii].databaseID == databaseUnId) {
-                        segmentIndex = static_cast<Int32> (ii);
-                    }
-                }
-                if (segmentIndex < 0) {
-                    continue;
-                }
-            } else if (!(SegmentOf (element, typeId).databaseID == databaseUnId)) {
-                continue;
-            }
-
-            // Direct change instead of nesting undoable commands: set the ID and call ChangeExt.
-            GS::UniString err;
-            GS::Array<API_SubElement> subs;
-            const GS::OnExit subsCleanup ([&] () { DisposeSubs (subs); });
-            if (typeId == API_InteriorElevationID) {
-                element.interiorElevation.segment = memo.intElevSegments[segmentIndex];
-                GS::ucsncpy (element.interiorElevation.segment.cutPlIdStr, newId.ToUStr ().Get (), API_UniLongNameLen);
-                GS::ucsncpy (memo.intElevSegments[segmentIndex].cutPlIdStr, newId.ToUStr ().Get (), API_UniLongNameLen);
-            } else if (typeId == API_ElevationID) {
-                GS::ucsncpy (element.elevation.segment.cutPlIdStr, newId.ToUStr ().Get (), API_UniLongNameLen);
-            } else {
-                GS::ucsncpy (element.cutPlane.segment.cutPlIdStr, newId.ToUStr ().Get (), API_UniLongNameLen);
-            }
-            GSErrCode changeErr = PrepareCutPlaneMarkers (element, typeId, subs, err);
-            if (changeErr == NoError && typeId == API_InteriorElevationID) {
-                changeErr = AddInteriorElevationMainMarker (memo, subs, err);
-            }
-            if (changeErr == NoError) {
-                API_Element fullMask = {};
-                ACAPI_ELEMENT_MASK_SETFULL (fullMask);
-                changeErr = ACAPI_Element_ChangeExt (&element, &fullMask, &memo,
-                    typeId == API_InteriorElevationID ? static_cast<UInt64> (ACAPI_ELEMENT_CHANGEEXT_ALLSEGMENTS) : 0,
-                    static_cast<UInt32> (subs.GetSize ()), subs.IsEmpty () ? nullptr : subs.GetContent (), true, segmentIndex >= 0 ? segmentIndex : 0);
-                if (changeErr != NoError) {
-                    err = "Archicad refused the new reference ID (ACAPI_Element_ChangeExt).";
-                }
-            }
-            errMessage = err;
-            return changeErr;
+    API_NavigatorItem filterItem = {};
+    filterItem.mapId = API_ProjectMap;
+    filterItem.itemType = typeId == API_ElevationID ? API_ElevationNavItem : (typeId == API_InteriorElevationID ? API_InteriorElevationNavItem : API_SectionNavItem);
+    filterItem.db.databaseUnId = databaseUnId;
+    GS::Array<API_NavigatorItem> results;
+    if (ACAPI_Navigator_SearchNavigatorItem (&filterItem, &results) != NoError) {
+        return {};
+    }
+    for (API_NavigatorItem& item : results) {
+        if (item.db.databaseUnId != databaseUnId) {
+            continue;
         }
+        if (newId != nullptr) {
+            CHTruncate (newId->ToCStr (CC_UTF8).Get (), item.uiId, GS::ArraySize (item.uiId));
+            item.customUiId = true;
+        }
+        if (newName != nullptr) {
+            GS::ucsncpy (item.uName, newName->ToUStr ().Get (), API_UniLongNameLen);
+            item.uName[API_UniLongNameLen - 1] = 0;
+            item.customName = true;
+        }
+        GSErrCode err = ACAPI_Navigator_ChangeNavigatorItem (&item);
+        if (err != NoError) {
+            errMessage = "Archicad refused the navigator item change.";
+            return err;
+        }
+        API_NavigatorItem after = {};
+        ACAPI_Navigator_GetNavigatorItem (&item.guid, &after);
+        if ((newId != nullptr && GS::UniString (after.uiId, CC_UTF8) != *newId) || (newName != nullptr && GS::UniString (after.uName) != *newName)) {
+            errMessage = "Archicad did not keep the new ID / name of the view.";
+            return APIERR_REFUSEDPAR;
+        }
+        return NoError;
     }
     return {};
 }
@@ -922,16 +936,6 @@ GS::Array<GS::ObjectState> ListDimensionStandards (GS::HashTable<GS::UniString, 
     return standards;
 }
 
-GS::ObjectState WithoutField (const GS::ObjectState& os, const char* skipped)
-{
-    GS::ObjectState result;
-    for (const GS::String& name : os.GetFieldNames ()) {
-        if (name != skipped) {
-            result.Add (name, *os.Get (name));
-        }
-    }
-    return result;
-}
 
 } // namespace
 
@@ -1351,14 +1355,24 @@ GS::UniString ViewOptionsName (short index)
     if (index <= 0) {
         return {};
     }
-    GS::UniString name;
-    API_ModelViewOptionsType mvo = {};
-    mvo.head.index = index;
-    mvo.head.uniStringNamePtr = &name;
-    if (ACAPI_Navigator_ModelViewOptions_Get (&mvo) == NoError) {
+    // ModelViewOptions_Get takes a position (1..GetNum) and returns the attribute index that
+    // GetViewOptions / ChangeViewOptions use in head.index (Search does not fill the name).
+    UInt32 count = 0;
+    ACAPI_Navigator_ModelViewOptions_GetNum (count);
+    for (UInt32 position = 1; position <= count; ++position) {
+        GS::UniString name;
+        API_ModelViewOptionsType mvo = {};
+        mvo.head.index = static_cast<Int32> (position);
+        mvo.head.uniStringNamePtr = &name;
+        if (ACAPI_Navigator_ModelViewOptions_Get (&mvo) != NoError) {
+            continue;
+        }
         ACAPI_FreeGDLModelViewOptionsPtr (&mvo.modelViewOpt.gdlOptions);
+        if (mvo.head.index == index) {
+            return name;
+        }
     }
-    return name;
+    return {};
 }
 
 } // namespace
@@ -1427,9 +1441,16 @@ GS::ObjectState SetViewOptionsCommand::Execute (const GS::ObjectState& parameter
         UInt32 count = 0;
         ACAPI_Navigator_ModelViewOptions_GetNum (count);
         for (UInt32 ii = 1; ii <= count && !switchCombination; ++ii) {
-            if (ViewOptionsName (static_cast<short> (ii)) == mvoName) {
-                attrIndex = static_cast<short> (ii);
-                switchCombination = true;
+            GS::UniString candidateName;
+            API_ModelViewOptionsType candidate = {};
+            candidate.head.index = static_cast<Int32> (ii);
+            candidate.head.uniStringNamePtr = &candidateName;
+            if (ACAPI_Navigator_ModelViewOptions_Get (&candidate) == NoError) {
+                ACAPI_FreeGDLModelViewOptionsPtr (&candidate.modelViewOpt.gdlOptions);
+                if (candidateName == mvoName) {
+                    attrIndex = static_cast<short> (candidate.head.index);
+                    switchCombination = true;
+                }
             }
         }
         if (!switchCombination) {
@@ -1445,8 +1466,22 @@ GS::ObjectState SetViewOptionsCommand::Execute (const GS::ObjectState& parameter
     }
     if (switchCombination) {
         API_ModelViewOptionsType mvo = {};
-        mvo.head.index = attrIndex;
-        err = ACAPI_Navigator_ModelViewOptions_Get (&mvo);
+        UInt32 count = 0;
+        ACAPI_Navigator_ModelViewOptions_GetNum (count);
+        err = APIERR_BADINDEX;
+        for (UInt32 position = 1; position <= count; ++position) {
+            API_ModelViewOptionsType candidate = {};
+            candidate.head.index = static_cast<Int32> (position);
+            if (ACAPI_Navigator_ModelViewOptions_Get (&candidate) != NoError) {
+                continue;
+            }
+            if (candidate.head.index == attrIndex) {
+                mvo = candidate;
+                err = NoError;
+                break;
+            }
+            ACAPI_FreeGDLModelViewOptionsPtr (&candidate.modelViewOpt.gdlOptions);
+        }
         if (err != NoError) {
             ACAPI_FreeGDLModelViewOptionsPtr (&viewOptions.modelViewOpt.gdlOptions);
             return CreateErrorResponse (err, "No model view options combination with this index.");
@@ -1497,7 +1532,9 @@ GS::ObjectState SetViewOptionsCommand::Execute (const GS::ObjectState& parameter
     if (onScreen != nullptr) {
         CollectNotApplied (*onScreen, afterOnScreen, "onScreenViewOptions", notApplied);
     }
-    if (switchCombination && afterIndex != attrIndex) {
+    if (switchCombination && !mvoName.IsEmpty () && ViewOptionsName (afterIndex) != mvoName) {
+        notApplied.Push ("modelViewOptionsName");
+    } else if (switchCombination && mvoName.IsEmpty () && afterIndex != attrIndex) {
         notApplied.Push ("modelViewOptionsIndex");
     }
     return WithNotApplied (response, notApplied);
@@ -1822,7 +1859,9 @@ GS::ObjectState Set3DWindowSettingsCommand::Execute (const GS::ObjectState& para
     if (parameters.Contains ("zoomScaleX") || parameters.Contains ("zoomScaleY") || parameters.Contains ("zoomDisplacementX") || parameters.Contains ("zoomDisplacementY")) {
         info.setZoom = true;
     }
-    err = ACAPI_View_Change3DWindowSets (&info);
+    err = ACAPI_CallUndoableCommand ("Set 3D Window Settings", [&] () -> GSErrCode {
+        return ACAPI_View_Change3DWindowSets (&info);
+    });
     if (err != NoError) {
         return CreateErrorResponse (err, "Archicad refused the 3D window settings.");
     }
@@ -1885,7 +1924,7 @@ GS::Optional<GS::UniString> Set3DStyleCommand::GetInputParametersSchema () const
     return "{\"type\":\"object\",\"properties\":{"
         "\"name\":{\"type\":\"string\",\"description\":\"Name of the 3D style to change (or create). Missing = the current style.\"},"
         "\"create\":{\"type\":\"boolean\",\"description\":\"Create a new style with this name, starting from the current style's values.\"},"
-        "\"makeCurrent\":{\"type\":\"boolean\",\"description\":\"Make the style the current 3D style afterwards.\"},"
+        "\"makeCurrent\":{\"type\":\"boolean\",\"description\":\"Not supported (refused): ACAPI_View_SetCurrent3DStyle crashes Archicad 29 through the JSON API. To change what the 3D window shows, change the current style (omit name).\"},"
         "\"settings\":" + ObjectSchema (Style3DFields (), true) +
         "},\"additionalProperties\":false}";
 }
@@ -1912,6 +1951,12 @@ GS::ObjectState Set3DStyleCommand::Execute (const GS::ObjectState& parameters, G
     bool makeCurrent = false;
     parameters.Get ("makeCurrent", makeCurrent);
 
+    if (makeCurrent) {
+        // ACAPI_View_SetCurrent3DStyle called from a JSON command quits Archicad 29 with an ODB
+        // assertion (OpenModificationScope) on the next 3D regeneration - checked live 2026-12-08,
+        // inside and outside an undoable command. Switch the style in the 3D window by hand.
+        return CreateErrorResponse (APIERR_NOTSUPPORTED, "makeCurrent is not supported: ACAPI_View_SetCurrent3DStyle crashes Archicad 29 when called through the JSON API. Change the current style in the 3D Styles dialog, or change the settings of the current style itself (omit name).");
+    }
     if (create == names.Contains (name)) {
         return CreateErrorResponse (APIERR_BADNAME, create ? "A 3D style with this name already exists." : "No 3D style with this name (use create).");
     }
@@ -1930,15 +1975,25 @@ GS::ObjectState Set3DStyleCommand::Execute (const GS::ObjectState& parameters, G
         return CreateErrorResponse (APIERR_BADPARS, errMessage);
     }
 
-    err = create ? ACAPI_View_Create3DStyle (&style) : ACAPI_View_Change3DStyle (&style);
-    if (err != NoError) {
-        return CreateErrorResponse (err, create ? "Archicad refused to create the 3D style." : "Archicad refused the 3D style change.");
-    }
-    if (makeCurrent) {
-        err = ACAPI_View_SetCurrent3DStyle (&name);
-        if (err != NoError) {
-            return CreateErrorResponse (err, "Failed to make the style current.");
+    // Style changes modify the project database: outside an undoable command Archicad asserts
+    // (ODB::Database::OpenModificationScope) and quits.
+    GS::UniString stepError;
+    err = ACAPI_CallUndoableCommand ("Set 3D Style", [&] () -> GSErrCode {
+        GSErrCode stepErr = create ? ACAPI_View_Create3DStyle (&style) : ACAPI_View_Change3DStyle (&style);
+        if (stepErr != NoError) {
+            stepError = create ? "Archicad refused to create the 3D style." : "Archicad refused the 3D style change.";
+            return stepErr;
         }
+        if (makeCurrent) {
+            stepErr = ACAPI_View_SetCurrent3DStyle (&name);
+            if (stepErr != NoError) {
+                stepError = "Failed to make the style current.";
+            }
+        }
+        return stepErr;
+    });
+    if (err != NoError) {
+        return CreateErrorResponse (err, stepError.IsEmpty () ? GS::UniString ("The 3D style change failed.") : stepError);
     }
 
     API_3DStyle after;

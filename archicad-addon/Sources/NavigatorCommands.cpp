@@ -1580,24 +1580,24 @@ GS::ObjectState RenameNavigatorItemCommand::Execute (const GS::ObjectState& para
     // For layouts: set custom layout number (ID) via ChangeLayoutSets
     GS::UniString newId;
     const API_WindowTypeID dbType = navItem.db.typeID;
-    if (parameters.Get ("newId", newId) &&
-        (dbType == APIWind_SectionID || dbType == APIWind_ElevationID || dbType == APIWind_InteriorElevationID)) {
-        // The ID of a section/elevation view is the reference ID of its element (the marker
-        // text), not a property of the navigator item: change it on the element.
-        GS::UniString errMessage;
-        GS::Optional<GSErrCode> idErr;
-        const GSErrCode undoErr = ACAPI_CallUndoableCommand ("Rename Navigator Item ID", [&] () -> GSErrCode {
-            idErr = SetCutPlaneReferenceIdOfDatabase (navItem.db.databaseUnId, newId, errMessage);
-            return NoError;
-        });
-        if (undoErr != NoError) {
-            return CreateFailedExecutionResult (undoErr, "Failed to change the reference ID.");
+    if (parameters.Get ("newId", newId) && !newId.IsEmpty () && dbType != APIWind_LayoutID) {
+        // Views (sections, elevations, details, ...): the ID is the navigator item's uiId, used
+        // with customUiId (the View Settings ID "Custom"). Archicad keeps the reference ID of a
+        // section element in step with it.
+        API_NavigatorItem idItem = {};
+        GSErrCode idErr = ACAPI_Navigator_GetNavigatorItem (&guid, &idItem);
+        if (idErr == NoError) {
+            CHTruncate (newId.ToCStr (CC_UTF8).Get (), idItem.uiId, GS::ArraySize (idItem.uiId));
+            idItem.customUiId = true;
+            idErr = ACAPI_Navigator_ChangeNavigatorItem (&idItem);
         }
-        if (!idErr.HasValue ()) {
-            return CreateFailedExecutionResult (APIERR_BADID, "No section, elevation or interior elevation element found for this view.");
+        if (idErr != NoError) {
+            return CreateFailedExecutionResult (idErr, "Failed to change the ID of the navigator item.");
         }
-        if (idErr.Get () != NoError) {
-            return CreateFailedExecutionResult (idErr.Get (), errMessage);
+        API_NavigatorItem idAfter = {};
+        ACAPI_Navigator_GetNavigatorItem (&guid, &idAfter);
+        if (GS::UniString (idAfter.uiId, CC_UTF8) != newId) {
+            return CreateFailedExecutionResult (APIERR_REFUSEDPAR, "Archicad did not apply the new ID of this navigator item.");
         }
     } else if (!newId.IsEmpty ()) {
         API_LayoutInfo layoutInfo = {};
